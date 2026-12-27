@@ -5,7 +5,7 @@ SwiftUI and AppKit components for macOS 14 and later. Check out `nh-ui`, `termin
 | Product | Use |
 | --- | --- |
 | NHUI | Appearance, material surfaces, form rows, shortcut bindings, swatches and message styling |
-| NHWindows | Drag regions and live Standard or Mini sizing |
+| NHWindows | Drag regions, live Standard or Mini sizing, toolbar actions and display-aware placement |
 | NHContentUI | Markdown, tables, find highlights, code wrapping, syntax highlighting and copy |
 | NHDrawer | Typed tabs, membership, navigation, revision checking, rows, tab strip and window presentation |
 | NHTerminalUI | Session fields, appearance overrides, sample terminal, local and SSH folder picker, command blocks and Terminal Agent styling |

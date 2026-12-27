@@ -12,10 +12,12 @@ public struct NHBarHeight: ViewModifier {
 
 /// Match the Zoom button directly. Forwarding to the title bar can re-enter mouseDown.
 public struct NHWindowDragRegion: NSViewRepresentable {
-    public init() {}
+    private let reset: (() -> Void)?
+    public init(reset: (() -> Void)? = nil) { self.reset = reset }
     public func makeNSView(context: Context) -> DragView { DragView() }
-    public func updateNSView(_ nsView: DragView, context: Context) {}
+    public func updateNSView(_ nsView: DragView, context: Context) { nsView.reset = reset }
     public final class DragView: NSView {
+        fileprivate var reset: (() -> Void)?
         private var panelAnchor: NSPoint?
         public override var mouseDownCanMoveWindow: Bool { window?.styleMask.contains(.titled) == true }
         public override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -27,6 +29,7 @@ public struct NHWindowDragRegion: NSViewRepresentable {
         public override func mouseUp(with event: NSEvent) { panelAnchor = nil }
         public override func mouseDown(with event: NSEvent) {
             guard let window else { return }
+            if event.clickCount == 2, let reset { reset(); return }
             // Borderless utility panels can keep receiving drag events after performDrag returns.
             if !window.styleMask.contains(.titled) {
                 panelAnchor = event.locationInWindow

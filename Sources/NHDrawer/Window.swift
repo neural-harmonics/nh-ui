@@ -8,8 +8,8 @@ public enum NHDrawerPresentation: String, CaseIterable {
 
     public func frame(in area: CGRect) -> CGRect {
         let side = self == .left || self == .right
-        let width = min(area.width, max(580, area.width * (side ? 0.36 : self == .compact ? 0.48 : 0.72)))
-        let height = min(area.height, max(380, area.height * (side ? 1 : self == .compact ? 0.5 : 0.76)))
+        let width = min(area.width, max(620, area.width * (side ? 0.36 : self == .compact ? 0.48 : 0.72)))
+        let height = min(area.height, max(420, area.height * (side ? 1 : self == .compact ? 0.5 : 0.76)))
         let x = self == .left ? area.minX : self == .right ? area.maxX - width : area.midX - width / 2
         return CGRect(x: x, y: area.midY - height / 2, width: width, height: height).integral
     }
@@ -17,6 +17,7 @@ public enum NHDrawerPresentation: String, CaseIterable {
 
 @MainActor public final class NHDrawerWindowController: ObservableObject {
     public private(set) weak var window: NSWindow?
+    public var reopen: (() -> Void)?
     private var previous: NSRunningApplication?
     public init() {}
 
@@ -34,7 +35,9 @@ public enum NHDrawerPresentation: String, CaseIterable {
     public func show() {
         if let front = NSWorkspace.shared.frontmostApplication, front != .current { previous = front }
         NSApp.activate()
-        window?.makeKeyAndOrderFront(nil)
+        guard let window else { reopen?(); return }
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.makeKeyAndOrderFront(nil)
     }
 
     public func hide() {
