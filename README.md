@@ -5,10 +5,10 @@ SwiftUI and AppKit components for macOS 14 and later. Check out `nh-ui`, `termin
 | Product | Use |
 | --- | --- |
 | NHUI | Appearance, material surfaces, form rows, shortcut bindings, swatches, editor close decisions and message styling |
-| NHWindows | Drag regions, live Standard or Mini sizing, toolbar actions, integrated settings windows and display-aware placement |
+| NHWindows | Drag regions, live Standard or Mini sizing, toolbar actions, integrated settings windows, resize handles and display-aware placement |
 | NHContentUI | Composer, attachment button, reader, find bar, Markdown, tables, find highlights, code wrapping, syntax highlighting and copy |
 | NHDrawer | Typed tabs, membership, navigation, revision checking, search ranking, resource columns, row actions, tab strip, name editing, menus, drag scrolling, hover previews and window placement |
-| NHTerminalUI | Shared launch location, duplicate dialog, defaults, terminal rows, split panes, pane menus, model and effort selection, session fields, appearance overrides, theme repository discovery and parsing, sample terminal, local and SSH folder picker, command blocks and Terminal Agent styling |
+| NHTerminalUI | Shared launch location, duplicate dialog, defaults, terminal rows and status, split panes, pane menus, model and effort selection, session fields, appearance overrides, theme repository discovery and parsing, sample terminal, local and SSH folder picker, command blocks and Terminal Agent styling |
 
 Session forms take an `NHSessionHost`. Supply a helper only for hosts that support remote browsing. Caronte accepts a typed remote directory and delegates login to OpenSSH. Virgy provides its worker for remote navigation. The application owns credentials, session identity, authorization and provider execution.
 
@@ -30,6 +30,8 @@ import Foundation
 Call `reconcile` with the complete catalog after a successful resource change. A filtered search result is never a catalog. Resource kinds are part of identity. The same terminal can appear in multiple groups. Hosts resolve a resource to its existing runtime before opening it.
 
 `createTab` inserts among all movable tabs. `moveTab` indexes only visible movable tabs and leaves hidden slots intact. Durable commands throw before publishing on failure. Preserve the editor draft, reload after a revision conflict and compare the user's original values before retrying. Undo restores the last durable edit and filters deleted resources against the latest catalog. Navigation and search remain in memory. A false return from `back()` allows the host to hide the drawer.
+
+Use `NHRowOptionsButton` to adjust row height and previews in any drawer. The preference domain belongs to the application. `NHTerminalShelfStatus` renders agent activity, shell state, layout counts and the background start action. The host supplies current status and checks the session before dispatch.
 
 The Markdown block renderer takes a host image provider and code renderer. The terminal default disallows automatic image loading and limits link opening to HTTP and HTTPS. The bundled highlight.js distribution retains its license under Sources/NHContentUI/Resources.
 

@@ -86,6 +86,7 @@ public struct NHSettingsWindow<Content: View>: View {
             content
         }
         .background(NHMaterialSurface(shape: Rectangle()))
+        .overlay(alignment: .bottomTrailing) { NHResizeHandle().frame(width: 22, height: 22).padding(7) }
         .ignoresSafeArea(.container, edges: .top)
         .background(
             Anchor { window in
