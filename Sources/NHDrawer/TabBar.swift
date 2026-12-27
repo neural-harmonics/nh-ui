@@ -56,13 +56,14 @@ public struct NHDrawerTabButton: View {
 }
 
 public struct NHDrawerView<Content: View>: View {
+    @StateObject private var drag = NHDrawerDrag()
     @ObservedObject var service: NHDrawerService
     let content: Content
     @State private var editing: NHDrawerTabID?
     @State private var showEditor = false
     @State private var draft = ""
     @State private var problem = ""
-    @FocusState private var focused: Bool
+    @State private var editorID = UUID()
     private var appearance = NHAppearanceSettings()
 
     public init(service: NHDrawerService, @ViewBuilder content: () -> Content) {
@@ -82,28 +83,91 @@ public struct NHDrawerView<Content: View>: View {
         draft = tab?.title ?? ""
         problem = ""
         showEditor = true
-        focused = true
+        editorID = UUID()
     }
 
-    private func submit() {
-        attempt {
-            if let editing { try service.renameTab(editing, to: draft) } else { try service.createTab(title: draft) }
-            showEditor = false
-        }
+    private var nameField: some View {
+        let token = editorID
+        return NHDrawerNameField(
+            initial: draft, label: "Group name",
+            submit: { value in
+                do {
+                    if let editing {
+                        try service.renameTab(editing, to: value)
+                    } else {
+                        try service.createTab(title: value)
+                    }
+                    showEditor = false
+                    problem = ""
+                    return true
+                } catch {
+                    problem = error.localizedDescription
+                    return false
+                }
+            }, isCurrent: { showEditor && editorID == token },
+            cancel: {
+                showEditor = false
+                problem = ""
+            }
+        ).frame(width: 155, height: 23)
+            .overlay(RoundedRectangle(cornerRadius: 5).stroke(appearance.palette.accent).allowsHitTesting(false))
+            .id(token)
     }
 
-    private func color(_ tab: NHDrawerTab) -> Color {
-        let colors: [Color] = [.mint, .blue, .purple, .orange, .pink, .yellow, .red, .green]
-        if tab.color == .theme || tab.placement == .fixed { return appearance.palette.accent }
-        if tab.color == .automatic { return colors[(service.state.tabs.firstIndex(of: tab) ?? 0) % colors.count] }
-        guard let preset = NHResourceColor(rawValue: tab.color.rawValue) else { return appearance.palette.accent }
-        return Color(nsColor: preset.swatch)
+    private struct Item: NHNamedTabItem {
+        let id: UUID
+        let name: String
+        let color: NHResourceColor?
+        let colorMode: NHTabColorMode?
+    }
+
+    private func movable(_ tab: NHDrawerTab) -> some View {
+        let tabs = service.state.visibleTabs.filter { $0.placement != .fixed }
+        let order = tabs.map { drag.slot(for: $0.id) }
+        let colors = NHResourceColor.allCases
+        let mode: NHTabColorMode = tab.color == .theme ? .theme : tab.color == .automatic ? .automatic : .manual
+        let tint =
+            mode == .automatic
+            ? colors[(tabs.firstIndex(of: tab) ?? 0) % colors.count] : NHResourceColor(rawValue: tab.color.rawValue)
+        let item = Item(
+            id: drag.slot(for: tab.id), name: tab.title + (tab.placement == .pinned ? " 📌" : ""), color: tint,
+            colorMode: mode)
+        let input = NHDrawerPointer(
+            item: item, order: order, drag: drag, select: { service.selectTab(tab.id) },
+            rename: { edit(tab) }, requestDeletion: { attempt { try service.deleteTab(tab.id) } },
+            move: { index in attempt { try service.moveTab(tab.id, to: index) } },
+            color: { mode, color in
+                let selected: NHDrawerColor =
+                    mode == .theme
+                    ? .theme
+                    : mode == .automatic ? .automatic : NHDrawerColor(rawValue: color?.rawValue ?? "") ?? .automatic
+                attempt { try service.setTabColor(tab.id, selected) }
+            },
+            extraActions: [
+                (
+                    tab.placement == .pinned ? "Unpin" : "Pin",
+                    {
+                        attempt { try service.setPinned(tab.id, tab.placement != .pinned) }
+                    }
+                )
+            ], deleteTitle: tab.isGroup ? "Delete Group" : "Remove from tab bar")
+        return NHNamedTab(
+            input: input, dragState: drag, selected: service.state.selection == tab.id,
+            accent: appearance.palette.accent, palette: appearance.palette
+        )
+        .dropDestination(for: String.self) { values, _ in
+            guard tab.isGroup, let token = values.first, let resource = service.droppedResource(token) else {
+                return false
+            }
+            attempt { try service.linkResource(resource, to: tab.id) }
+            return problem.isEmpty
+        }.id(tab.id)
     }
 
     private func button(_ tab: NHDrawerTab) -> some View {
         NHDrawerTabButton(
             tab.title + (tab.placement == .pinned ? " 📌" : ""),
-            selected: service.state.selection == tab.id, tint: color(tab)
+            selected: service.state.selection == tab.id, tint: appearance.palette.accent
         ) {
             service.selectTab(tab.id)
         }.id(tab.id)
@@ -111,69 +175,26 @@ public struct NHDrawerView<Content: View>: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            NHDrawerTabBar(selection: service.state.selection) {
+            NHDrawerTabBar(selection: service.state.selection, editing: showEditor ? editorID : nil) {
                 ForEach(service.state.visibleTabs) { tab in
                     if tab.placement == .fixed {
                         button(tab)
+                    } else if showEditor && editing == tab.id {
+                        nameField
                     } else {
-                        button(tab)
-                            .contextMenu {
-                                Button(tab.placement == .pinned ? "Unpin" : "Pin") {
-                                    attempt { try service.setPinned(tab.id, tab.placement != .pinned) }
-                                }
-                                Button("Rename…") { edit(tab) }
-                                Menu("Color") {
-                                    ForEach(NHDrawerColor.allCases, id: \.self) { color in
-                                        Button(color.rawValue.capitalized) {
-                                            attempt { try service.setTabColor(tab.id, color) }
-                                        }
-                                    }
-                                }
-                                Button(tab.isGroup ? "Delete Group" : "Remove from tab bar", role: .destructive) {
-                                    attempt { try service.deleteTab(tab.id) }
-                                }
-                            }
-                            .draggable(token(tab))
-                            .dropDestination(for: String.self) { values, _ in
-                                if tab.isGroup, let token = values.first, let resource = service.droppedResource(token) {
-                                    attempt { try service.linkResource(resource, to: tab.id) }
-                                    return problem.isEmpty
-                                }
-                                let tabs = service.state.visibleTabs.filter { $0.placement != .fixed }
-                                guard let from = tabs.first(where: { token($0) == values.first }),
-                                    let index = tabs.firstIndex(of: tab)
-                                else { return false }
-                                attempt { try service.moveTab(from.id, to: index) }
-                                return problem.isEmpty
-                            }
+                        movable(tab)
                     }
                 }
+                if showEditor && editing == nil { nameField }
             } add: {
                 Button("New Group", systemImage: "plus") { edit(nil) }.labelStyle(.iconOnly).help("New Group")
                 Button("Undo", systemImage: "arrow.uturn.backward") { attempt { try service.undo() } }
                     .labelStyle(.iconOnly).disabled(!service.canUndo)
             }.padding(8)
-            if showEditor {
-                HStack {
-                    TextField("Group name", text: $draft).focused($focused).onSubmit(submit)
-                    Button("Cancel") {
-                        showEditor = false
-                        problem = ""
-                    }.keyboardShortcut(.cancelAction)
-                    Button("Save", action: submit)
-                }.padding(8)
-            }
             if !problem.isEmpty { Text(problem).foregroundStyle(.red).textSelection(.enabled).padding(6) }
             Divider()
             content
         }.background(NHMaterialSurface(shape: Rectangle())).tint(appearance.palette.accent)
     }
 
-    private func token(_ tab: NHDrawerTab) -> String {
-        switch tab.id {
-        case .group(let id): return "group/" + id.uuidString
-        case .resource(let id): return id.kind + "/" + id.id.uuidString
-        case .fixed(let id): return id
-        }
-    }
 }

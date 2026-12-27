@@ -1,3 +1,4 @@
+import NHWindows
 import SwiftUI
 
 public enum NHDrawerPresentation: String, CaseIterable {
@@ -6,12 +7,15 @@ public enum NHDrawerPresentation: String, CaseIterable {
     case left = "Left Side"
     case right = "Right Side"
 
-    public func frame(in area: CGRect) -> CGRect {
-        let side = self == .left || self == .right
-        let width = min(area.width, max(620, area.width * (side ? 0.36 : self == .compact ? 0.48 : 0.72)))
-        let height = min(area.height, max(420, area.height * (side ? 1 : self == .compact ? 0.5 : 0.76)))
-        let x = self == .left ? area.minX : self == .right ? area.maxX - width : area.midX - width / 2
-        return CGRect(x: x, y: area.midY - height / 2, width: width, height: height).integral
+    public func frame(in area: CGRect, expanded: Bool = false, minimum: CGSize = .zero) -> CGRect {
+        let dock: Bool? = self == .left ? false : self == .right ? true : nil
+        let placement = NHDisplayPlacement(
+            floating: self == .compact ? .compact : .center,
+            dockRight: dock, dockWidth: max(minimum.width, 420))
+        var rect = placement.frame(in: area, expanded: expanded)
+        if rect.width < minimum.width { rect.size.width = minimum.width }
+        if rect.height < minimum.height { rect.size.height = minimum.height }
+        return NHDisplayPlacement.clamp(rect, to: area)
     }
 }
 
@@ -25,17 +29,23 @@ public enum NHDrawerPresentation: String, CaseIterable {
         self.window = window
     }
 
-    public func position(_ presentation: NHDrawerPresentation) {
+    public func position(_ presentation: NHDrawerPresentation, expanded: Bool = false) {
         guard let window, !window.styleMask.contains(.fullScreen),
-            let screen = window.screen ?? NSScreen.main
+            let screen = NSScreen.screens.first(where: {
+                $0.nhPlacementKey == UserDefaults.standard.string(forKey: "drawerDisplay")
+            }) ?? window.screen ?? NSScreen.main
         else { return }
-        window.setFrame(presentation.frame(in: screen.visibleFrame), display: true)
+        window.setFrame(
+            presentation.frame(in: screen.visibleFrame, expanded: expanded, minimum: window.minSize), display: true)
     }
 
     public func show() {
         if let front = NSWorkspace.shared.frontmostApplication, front != .current { previous = front }
         NSApp.activate()
-        guard let window else { reopen?(); return }
+        guard let window else {
+            reopen?()
+            return
+        }
         if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
     }

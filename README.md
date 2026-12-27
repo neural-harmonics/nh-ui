@@ -4,11 +4,13 @@ SwiftUI and AppKit components for macOS 14 and later. Check out `nh-ui`, `termin
 
 | Product | Use |
 | --- | --- |
-| NHUI | Appearance, material surfaces, form rows, shortcut bindings, swatches and message styling |
+| NHUI | Appearance, material surfaces, form rows, shortcut bindings, swatches, editor close decisions and message styling |
 | NHWindows | Drag regions, live Standard or Mini sizing, toolbar actions and display-aware placement |
-| NHContentUI | Markdown, tables, find highlights, code wrapping, syntax highlighting and copy |
-| NHDrawer | Typed tabs, membership, navigation, revision checking, rows, tab strip and window presentation |
-| NHTerminalUI | Session fields, appearance overrides, theme repository discovery and parsing, sample terminal, local and SSH folder picker, command blocks and Terminal Agent styling |
+| NHContentUI | Composer, attachment button, reader, find bar, Markdown, tables, find highlights, code wrapping, syntax highlighting and copy |
+| NHDrawer | Typed tabs, membership, navigation, revision checking, rows, tab strip, name editing, menus, drag scrolling, hover previews and window placement |
+| NHTerminalUI | Split panes, pane menus, model and effort selection, session fields, appearance overrides, theme repository discovery and parsing, sample terminal, local and SSH folder picker, command blocks and Terminal Agent styling |
+
+Session forms take an `NHSessionHost`. Supply a helper only for hosts that support remote browsing. Caronte accepts a typed remote directory and delegates login to OpenSSH. Virgy provides its worker for remote navigation. The application owns credentials, session identity, authorization and provider execution.
 
 ## Drawer ownership
 

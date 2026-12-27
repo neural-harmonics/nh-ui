@@ -12,6 +12,24 @@ public enum NHTerminalValidation {
     }
 }
 
+/// Plain SSH destinations have no capability to enumerate files or shells.
+public struct NHSessionHost: Identifiable {
+    public let id: String
+    public let destination: String
+    fileprivate let helper: RemoteHost?
+
+    public init(id: String, destination: String) {
+        self.id = id
+        self.destination = destination
+        helper = nil
+    }
+    public init(helper: RemoteHost) {
+        id = helper.id
+        destination = helper.destination
+        self.helper = helper
+    }
+}
+
 public struct NHTerminalSessionFields: View {
     @Binding var name: String
     @Binding var hostID: String?
@@ -19,17 +37,17 @@ public struct NHTerminalSessionFields: View {
     @Binding var shell: String
     @Binding var startupCommand: String?
     let prompt: String
-    let hosts: [RemoteHost]
+    let hosts: [NHSessionHost]
     let creating: Bool
     let locked: Bool
     let savedFolder: String?
     let nameFocused: FocusState<Bool>.Binding
     let browse: () -> Void
     @State private var remoteShells = [String]()
-    private var selectedHost: RemoteHost? { hosts.first { $0.id == hostID } }
+    private var selectedHost: NHSessionHost? { hosts.first { $0.id == hostID } }
 
     public init(
-        name: Binding<String>, prompt: String, hosts: [RemoteHost], hostID: Binding<String?>,
+        name: Binding<String>, prompt: String, hosts: [NHSessionHost], hostID: Binding<String?>,
         folder: Binding<String>, shell: Binding<String>, startupCommand: Binding<String?>,
         creating: Bool, locked: Bool = false, savedFolder: String? = nil,
         nameFocused: FocusState<Bool>.Binding, browse: @escaping () -> Void
@@ -83,9 +101,13 @@ public struct NHTerminalSessionFields: View {
                 } else {
                     TextField("Starting directory", text: $folder).textFieldStyle(.roundedBorder).frame(height: 27)
                 }
-                Button("Browse…") {
-                    browse()
-                }.disabled(locked)
+                if hostID == nil || selectedHost?.helper != nil {
+                    Button("Browse…", action: browse).disabled(locked)
+                }
+            }
+            if hostID != nil && selectedHost?.helper == nil {
+                Text("Direct SSH · Enter ~ for the login directory or an absolute remote path.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             if locked {
                 Text("Unlink this terminal from all projects to change its starting directory.")
@@ -103,7 +125,7 @@ public struct NHTerminalSessionFields: View {
                     }
                 }.labelsHidden().frame(maxWidth: 240, alignment: .leading).frame(height: 27).task(id: hostID) {
                     remoteShells = []
-                    guard let host = selectedHost else { return }
+                    guard let host = selectedHost?.helper else { return }
                     let paths = await Task.detached {
                         guard let process = try? host.command("shells " + host.id),
                             let result = try? HelperProcess.execute(process, nil, label: "List available shells"),

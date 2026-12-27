@@ -122,3 +122,49 @@ extension DrawerTests {
         XCTAssertEqual(NHDrawerPresentation.right.frame(in: area).maxX, area.maxX)
     }
 }
+
+extension DrawerTests {
+    @MainActor func testTypedIdentityReconcileAndHistoryOnReload() async throws {
+        let store = Memory()
+        let drawer = try NHDrawerService(fixed: fixed, store: store)
+        let id = UUID()
+        let terminal = NHDrawerResourceID("terminal", id)
+        let layout = NHDrawerResourceID("layout", id)
+        try drawer.reconcile([terminal, layout])
+        let group = try drawer.createTab(title: "Development", destination: .group(id))
+        try drawer.linkResource(terminal, to: group)
+        try drawer.linkResource(layout, to: group)
+        let shortcut = try drawer.createTab(title: "Pane", destination: .resource(terminal), placement: .pinned)
+        try drawer.setPinned(shortcut, false)
+        XCTAssertEqual(drawer.state.selection, group)
+        drawer.search("dev")
+        drawer.open(terminal)
+        drawer.open(layout)
+        try drawer.reconcile([terminal])
+        XCTAssertEqual(drawer.state.current, terminal)
+        XCTAssertEqual(drawer.state.selectedTab.members, [terminal])
+        try drawer.reload()
+        XCTAssertTrue(drawer.back())
+        XCTAssertEqual(drawer.state.search, "dev")
+        try drawer.unlinkResource(terminal, from: group)
+        XCTAssertEqual(drawer.state.visibleTabs.map(\.id), [fixed[0].id, group, shortcut])
+        XCTAssertThrowsError(try drawer.linkResource(layout, to: group))
+    }
+
+    func testHoverAndDrawerStayOnSecondaryDisplay() throws {
+        let area = CGRect(x: -1280, y: 25, width: 1280, height: 760)
+        for x: CGFloat in [area.minX, area.midX, area.maxX - 25] {
+            let frame = try XCTUnwrap(nhPreviewPopupFrame(
+                beside: CGRect(x: x, y: area.maxY - 12, width: 24, height: 12), in: area, aspectRatio: 1.5))
+            XCTAssertTrue(area.contains(frame))
+        }
+        let compact = NHDrawerPresentation.compact
+        XCTAssertGreaterThan(compact.frame(in: area, expanded: true).height, compact.frame(in: area).height)
+        for mode in NHDrawerPresentation.allCases {
+            let frame = mode.frame(in: area, minimum: CGSize(width: 620, height: 420))
+            XCTAssertTrue(area.contains(frame))
+            XCTAssertGreaterThanOrEqual(frame.width, 620)
+            XCTAssertGreaterThanOrEqual(frame.height, 420)
+        }
+    }
+}

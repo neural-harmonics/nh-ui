@@ -75,7 +75,9 @@ public struct NHDrawerState: Equatable {
         try validate()
     }
 
-    public var visibleTabs: [NHDrawerTab] {
+    public var visibleTabs: [NHDrawerTab] { Self.visible(tabs) }
+
+    public static func visible(_ tabs: [NHDrawerTab]) -> [NHDrawerTab] {
         let linked = Set(tabs.flatMap(\.members))
         return tabs.filter {
             if case .resource(let id) = $0.id { return $0.placement == .pinned || !linked.contains(id) }
