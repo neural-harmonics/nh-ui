@@ -1,0 +1,124 @@
+import NHDrawer
+import NHTerminalUI
+import NHUI
+import XCTest
+
+final class DrawerTests: XCTestCase {
+    let fixed = [NHDrawerTab(.fixed("all"), title: "Terminals", placement: .fixed)]
+
+    @MainActor final class Memory: NHDrawerStore {
+        var tabs = [NHDrawerTab]()
+        var revision: UUID?
+        var failing = false
+        func load() -> (tabs: [NHDrawerTab], revision: UUID?) { (tabs, revision) }
+        func save(_ tabs: [NHDrawerTab], expecting revision: UUID?) throws -> UUID {
+            guard revision == self.revision, !failing else { throw NHDrawerError.stale }
+            self.tabs = tabs
+            let next = UUID()
+            self.revision = next
+            return next
+        }
+    }
+
+    @MainActor func testVisibilityAndUndo() async throws {
+        let store = Memory()
+        let drawer = try NHDrawerService(fixed: fixed, store: store)
+        let shell = NHDrawerResourceID("terminal", UUID())
+        let layout = NHDrawerResourceID("layout", shell.id)
+        let a = try drawer.createTab(title: " A ")
+        let shortcut = try drawer.createTab(title: "Shell", destination: .resource(shell), placement: .pinned)
+        let b = try drawer.createTab(title: "B")
+        try drawer.linkResource(shell, to: a)
+        let revision = store.revision
+        try drawer.linkResource(shell, to: a)
+        try drawer.setPinned(shortcut, true)
+        XCTAssertEqual(store.revision, revision)
+        drawer.selectTab(shortcut)
+        try drawer.setPinned(shortcut, false)
+        XCTAssertEqual(drawer.state.selection, a)
+        try drawer.moveTab(b, to: 0)
+        XCTAssertEqual(drawer.state.tabs.map(\.id), [fixed[0].id, b, shortcut, a])
+        try drawer.linkResource(layout, to: a)
+        try drawer.moveResource(layout, in: a, to: 0)
+        try drawer.renameTab(a, to: "Build")
+        try drawer.setTabColor(a, .mint)
+        try drawer.deleteTab(a)
+        try drawer.reconcile([layout])
+        try drawer.undo()
+        XCTAssertEqual(drawer.state.selectedTab.members, [layout])
+        XCTAssertEqual(drawer.state.selectedTab.color, .mint)
+        XCTAssertEqual(drawer.state.visibleTabs.count, 3)
+        XCTAssertEqual(try NHDrawerService(fixed: fixed, store: store).state.tabs, drawer.state.tabs)
+    }
+
+    @MainActor func testFailedWriteAndNavigation() async throws {
+        let store = Memory()
+        let service = try NHDrawerService(fixed: fixed, store: store)
+        let group = try service.createTab(title: "Dev")
+        XCTAssertThrowsError(try service.createTab(title: " dev "))
+        XCTAssertThrowsError(try service.deleteTab(fixed[0].id))
+        service.search("abc")
+        service.open(.init("project", UUID()))
+        let snapshot = service.state
+        store.failing = true
+        XCTAssertThrowsError(try service.renameTab(group, to: "Changed"))
+        XCTAssertEqual(service.state, snapshot)
+        service.cycle()
+        XCTAssertEqual(service.state.selection, fixed[0].id)
+        service.cycle(previous: true)
+        XCTAssertTrue(service.back())
+        service.search("term")
+        XCTAssertTrue(service.back())
+        XCTAssertFalse(service.back())
+    }
+
+    @MainActor func testFileRevisionAndCorruption() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("drawer.json")
+        let store = NHDrawerFileStore(url: file)
+        let a = try NHDrawerService(fixed: fixed, store: store)
+        let b = try NHDrawerService(fixed: fixed, store: NHDrawerFileStore(url: file))
+        try a.createTab(title: "A")
+        XCTAssertThrowsError(try b.createTab(title: "B"))
+        XCTAssertEqual(try store.load().tabs.map(\.title), ["A"])
+        try Data("broken".utf8).write(to: file)
+        XCTAssertThrowsError(try a.createTab(title: "C"))
+        XCTAssertEqual(try Data(contentsOf: file), Data("broken".utf8))
+    }
+
+    func testAppearanceContract() {
+        XCTAssertEqual(NHDragBarStyle.standard.height, 46)
+        XCTAssertEqual(NHDragBarStyle.mini.height, 32)
+        XCTAssertEqual(NHTheme.allCases.map(\.rawValue), ["Graphite", "Tide", "Ember", "Charcoal"])
+    }
+}
+
+extension DrawerTests {
+    @MainActor func testSearchAndOriginSurviveTabChanges() async throws {
+        let drawer = try NHDrawerService(fixed: fixed, store: Memory())
+        let group = try drawer.createTab(title: "Build")
+        let resource = NHDrawerResourceID("terminal", UUID())
+        drawer.search("workspace")
+        drawer.open(resource)
+        drawer.cycle()
+        XCTAssertEqual(drawer.state.search, "")
+        drawer.selectTab(group)
+        XCTAssertEqual(drawer.state.current, resource)
+        XCTAssertTrue(drawer.back())
+        XCTAssertEqual(drawer.state.search, "workspace")
+        XCTAssertTrue(drawer.back())
+        XCTAssertFalse(drawer.back())
+    }
+
+    func testStartupCommandAndDrawerBounds() throws {
+        XCTAssertThrowsError(try NHTerminalValidation.startup("a\nb"))
+        XCTAssertThrowsError(try NHTerminalValidation.startup(String(repeating: "🙂", count: 2049)))
+        XCTAssertNil(try NHTerminalValidation.startup("  "))
+        XCTAssertEqual(try NHTerminalValidation.startup("echo hello"), "echo hello")
+        let area = CGRect(x: -1440, y: 30, width: 1440, height: 850)
+        for layout in NHDrawerPresentation.allCases { XCTAssertTrue(area.contains(layout.frame(in: area))) }
+        XCTAssertEqual(NHDrawerPresentation.left.frame(in: area).minX, area.minX)
+        XCTAssertEqual(NHDrawerPresentation.right.frame(in: area).maxX, area.maxX)
+    }
+}

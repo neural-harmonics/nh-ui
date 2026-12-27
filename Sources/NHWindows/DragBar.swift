@@ -1,0 +1,40 @@
+import NHUI
+import SwiftUI
+
+public struct NHBarHeight: ViewModifier {
+    public init(embedded: Bool = false) { self.embedded = embedded }
+    var embedded = false
+    private var appearance = NHAppearanceSettings()
+    public func body(content: Content) -> some View {
+        content.frame(minHeight: embedded ? 37 : appearance.dragBar.height)
+    }
+}
+
+/// Match the Zoom button directly. Forwarding to the title bar can re-enter mouseDown.
+public struct NHWindowDragRegion: NSViewRepresentable {
+    public init() {}
+    public func makeNSView(context: Context) -> DragView { DragView() }
+    public func updateNSView(_ nsView: DragView, context: Context) {}
+    public final class DragView: NSView {
+        private var panelAnchor: NSPoint?
+        public override var mouseDownCanMoveWindow: Bool { window?.styleMask.contains(.titled) == true }
+        public override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        public override func mouseDragged(with event: NSEvent) {
+            guard let panelAnchor, let window else { return }
+            let pointer = window.convertPoint(toScreen: event.locationInWindow)
+            window.setFrameOrigin(NSPoint(x: pointer.x - panelAnchor.x, y: pointer.y - panelAnchor.y))
+        }
+        public override func mouseUp(with event: NSEvent) { panelAnchor = nil }
+        public override func mouseDown(with event: NSEvent) {
+            guard let window else { return }
+            // Borderless utility panels can keep receiving drag events after performDrag returns.
+            if !window.styleMask.contains(.titled) {
+                panelAnchor = event.locationInWindow
+            } else if event.clickCount == 2 {
+                if window.styleMask.contains(.resizable) { window.performZoom(nil) }
+            } else {
+                window.performDrag(with: event)
+            }
+        }
+    }
+}
