@@ -29,7 +29,10 @@ public struct NHWindowDragRegion: NSViewRepresentable {
         public override func mouseUp(with event: NSEvent) { panelAnchor = nil }
         public override func mouseDown(with event: NSEvent) {
             guard let window else { return }
-            if event.clickCount == 2, let reset { reset(); return }
+            if event.clickCount == 2, let reset {
+                reset()
+                return
+            }
             // Borderless utility panels can keep receiving drag events after performDrag returns.
             if !window.styleMask.contains(.titled) {
                 panelAnchor = event.locationInWindow
@@ -38,6 +41,73 @@ public struct NHWindowDragRegion: NSViewRepresentable {
             } else {
                 window.performDrag(with: event)
             }
+        }
+    }
+}
+
+extension View {
+    /// Keep the drag target behind interactive content and the divider out of hit testing.
+    public func nhDragBar(inset: CGFloat = 12, reset: (() -> Void)? = nil) -> some View {
+        padding(.horizontal, inset)
+            .modifier(NHBarHeight())
+            .background {
+                Color.primary.opacity(0.035)
+                NHWindowDragRegion(reset: reset)
+            }
+            .overlay(alignment: .bottom) { Divider().allowsHitTesting(false) }
+    }
+}
+
+/// Integrate a SwiftUI Settings scene with the same title bar as detached resources.
+public struct NHSettingsWindow<Content: View>: View {
+    let title: String
+    let identity: String
+    let content: Content
+    @State private var owner: Owner?
+
+    private final class Owner {
+        weak var window: NSWindow?
+        init(_ window: NSWindow) { self.window = window }
+    }
+
+    public init(title: String, identity: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.identity = identity
+        self.content = content()
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(title).font(.headline).lineLimit(1).allowsHitTesting(false)
+                Spacer()
+                NHWindowActions(window: owner?.window)
+            }.nhDragBar()
+            content
+        }
+        .background(NHMaterialSurface(shape: Rectangle()))
+        .ignoresSafeArea(.container, edges: .top)
+        .background(
+            Anchor { window in
+                guard owner?.window !== window else { return }
+                window.styleMask.formUnion([.fullSizeContentView, .resizable, .miniaturizable])
+                window.titleVisibility = .hidden
+                window.titlebarAppearsTransparent = true
+                window.titlebarSeparatorStyle = .none
+                for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+                    window.standardWindowButton(button)?.isHidden = true
+                }
+                window.nhRestorePlacement(
+                    identity, minimum: CGSize(width: 520, height: 470), protectsUserFrame: true)
+                owner = Owner(window)
+            })
+    }
+
+    private struct Anchor: NSViewRepresentable {
+        let attach: (NSWindow) -> Void
+        func makeNSView(context: Context) -> NSView { NSView() }
+        func updateNSView(_ view: NSView, context: Context) {
+            DispatchQueue.main.async { if let window = view.window { attach(window) } }
         }
     }
 }

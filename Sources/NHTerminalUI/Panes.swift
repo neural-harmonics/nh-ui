@@ -1,3 +1,4 @@
+import NHDrawer
 import SwiftUI
 import TerminalKit
 
@@ -7,7 +8,9 @@ public struct NHTerminalPanes: View {
     let changed: (UUID, Double) -> Void
     let leaf: (UUID) -> AnyView
 
-    public init(tree: TerminalTree, changed: @escaping (UUID, Double) -> Void, leaf: @escaping (UUID) -> AnyView) {
+    public init(
+        tree: TerminalTree, changed: @escaping (UUID, Double) -> Void, leaf: @escaping (UUID) -> AnyView
+    ) {
         self.tree = tree
         self.changed = changed
         self.leaf = leaf
@@ -92,5 +95,81 @@ public struct NHPaneSplitMenu<Extra: View>: View {
             }
             extra
         }
+    }
+}
+
+/// A detached layout has one owner, even when several rows point at its panes.
+public struct NHTerminalRowActions: View {
+    let id: UUID
+    let title: String
+    let detached: Bool
+    let available: Bool
+    let open: () -> Void
+    let detach: () -> Void
+    let dock: () -> Void
+
+    public init(
+        id: UUID, title: String, detached: Bool, available: Bool = true,
+        open: @escaping () -> Void, detach: @escaping () -> Void, dock: @escaping () -> Void
+    ) {
+        self.id = id
+        self.title = title
+        self.detached = detached
+        self.available = available
+        self.open = open
+        self.detach = detach
+        self.dock = dock
+    }
+
+    public var body: some View {
+        if detached {
+            NHDrawerActionButton(.dock, "Dock " + title, id, action: dock)
+        } else {
+            NHDrawerActionButton(.open, "Open " + title, id, action: open).disabled(!available)
+            NHDrawerActionButton(.detach, "Detach " + title, id, action: detach).disabled(!available)
+        }
+    }
+}
+
+public struct NHTerminalRowLabel: View {
+    let title: String
+    let layout: Bool
+    let host: String
+    let folder: String
+    let tint: Color
+    let search: (term: String, accent: Color)?
+
+    public init(
+        title: String, layout: Bool, host: String, folder: String, tint: Color,
+        search: (term: String, accent: Color)? = nil
+    ) {
+        self.title = title
+        self.layout = layout
+        self.host = host
+        self.folder = folder
+        self.tint = tint
+        self.search = search
+    }
+
+    public var body: some View {
+        let location = nhDrawerLocation(host: host, folder: folder)
+        let name = NHResourceName(name: title, detail: layout ? "Terminal layout" : "Terminal", search: search)
+        HStack(spacing: 8) {
+            Image(systemName: layout ? "rectangle.split.2x2" : "terminal.fill")
+                .foregroundStyle(tint).frame(width: 28)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    name.frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
+                    Text("—").font(.callout).frame(width: 166, alignment: .leading)
+                    Text(location).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                        .truncationMode(.middle).frame(width: 202, alignment: .leading)
+                }.frame(idealWidth: 532)
+                HStack(spacing: 6) {
+                    name.frame(maxWidth: .infinity, alignment: .leading)
+                    Text(location).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                }.frame(idealWidth: 224)
+                name.frame(maxWidth: .infinity, alignment: .leading)
+            }.help([host, folder].filter { !$0.isEmpty }.joined(separator: " · "))
+        }.contentShape(Rectangle())
     }
 }

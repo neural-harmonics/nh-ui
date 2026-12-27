@@ -48,7 +48,8 @@ import SwiftUI
         try change(&candidate)
         try candidate.validate()
         if candidate.tabs != state.tabs {
-            revision = try store.save(candidate.tabs.filter { $0.placement != .fixed }, expecting: revision)
+            revision = try store.save(
+                candidate.tabs.filter { $0.placement != .fixed }, expecting: revision)
             if remember { previous = state }
         }
         if candidate != state { state = candidate }
@@ -74,7 +75,8 @@ import SwiftUI
         }
         try apply { next in
             let tab = NHDrawerTab(
-                destination, title: title.trimmingCharacters(in: .whitespacesAndNewlines), placement: placement)
+                destination, title: title.trimmingCharacters(in: .whitespacesAndNewlines),
+                placement: placement)
             let first = next.tabs.prefix { $0.placement == .fixed }.count
             let offset = min(max(0, position ?? next.tabs.count), next.tabs.count - first)
             next.tabs.insert(tab, at: first + offset)
@@ -106,7 +108,8 @@ import SwiftUI
     public func moveTab(_ id: NHDrawerTabID, to index: Int) throws {
         try apply { next in
             let movable = next.visibleTabs.filter { $0.placement != .fixed }
-            guard let source = movable.firstIndex(where: { $0.id == id }), movable.indices.contains(index) else {
+            guard let source = movable.firstIndex(where: { $0.id == id }), movable.indices.contains(index)
+            else {
                 throw NHDrawerError.unavailable
             }
             next.tabs = NHDrawerOrder.moving(next.tabs, visible: movable, from: source, to: index)
@@ -135,9 +138,12 @@ import SwiftUI
             tab.members.removeAll { $0 == resource }
         }
     }
-    public func moveResource(_ resource: NHDrawerResourceID, in group: NHDrawerTabID, to index: Int) throws {
+    public func moveResource(_ resource: NHDrawerResourceID, in group: NHDrawerTabID, to index: Int)
+        throws
+    {
         try edit(group) { tab in
-            guard let old = tab.members.firstIndex(of: resource), tab.members.indices.contains(index) else {
+            guard let old = tab.members.firstIndex(of: resource), tab.members.indices.contains(index)
+            else {
                 throw NHDrawerError.unavailable
             }
             tab.members.remove(at: old)
@@ -192,5 +198,20 @@ public enum NHDrawerOrder {
         sorted.insert(sorted.remove(at: from), at: to)
         var iterator = sorted.makeIterator()
         return order.map { visible.contains($0) ? iterator.next() ?? $0 : $0 }
+    }
+}
+
+public enum NHDrawerSearch {
+    public static func rank(_ query: String, title: String, metadata: String, output: String = "")
+        -> Int?
+    {
+        if query.isEmpty || title.localizedCaseInsensitiveCompare(query) == .orderedSame { return 0 }
+        if title.range(of: query, options: [.caseInsensitive, .anchored]) != nil { return 1 }
+        if title.localizedCaseInsensitiveContains(query)
+            || metadata.localizedCaseInsensitiveContains(query)
+        {
+            return 2
+        }
+        return output.localizedCaseInsensitiveContains(query) ? 3 : nil
     }
 }

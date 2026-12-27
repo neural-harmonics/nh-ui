@@ -5,7 +5,9 @@ import TerminalKit
 public enum NHTerminalValidation {
     public static func startup(_ value: String?) throws -> String? {
         guard let command = value else { return nil }
-        guard !command.utf8.contains(0), !command.contains(where: { $0.isNewline }), command.utf8.count <= 8192 else {
+        guard !command.utf8.contains(0), !command.contains(where: { $0.isNewline }),
+            command.utf8.count <= 8192
+        else {
             throw RemoteFailure("Enter a single command line of up to 8192 UTF-8 bytes.")
         }
         return command.trimmingCharacters(in: .whitespaces).isEmpty ? nil : command
@@ -67,8 +69,10 @@ public struct NHTerminalSessionFields: View {
     }
 
     private var shells: [String] {
-        ((try? String(contentsOfFile: "/etc/shells", encoding: .utf8)) ?? "").components(separatedBy: "\n")
-            .filter { $0.hasPrefix("/") && FileManager.default.isExecutableFile(atPath: $0) }
+        ((try? String(contentsOfFile: "/etc/shells", encoding: .utf8)) ?? "").components(
+            separatedBy: "\n"
+        )
+        .filter { $0.hasPrefix("/") && FileManager.default.isExecutableFile(atPath: $0) }
     }
 
     public var body: some View {
@@ -99,7 +103,8 @@ public struct NHTerminalSessionFields: View {
                         .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).help(
                             savedFolder ?? folder)
                 } else {
-                    TextField("Starting directory", text: $folder).textFieldStyle(.roundedBorder).frame(height: 27)
+                    TextField("Starting directory", text: $folder).textFieldStyle(.roundedBorder).frame(
+                        height: 27)
                 }
                 if hostID == nil || selectedHost?.helper != nil {
                     Button("Browse…", action: browse).disabled(locked)
@@ -123,7 +128,9 @@ public struct NHTerminalSessionFields: View {
                     if !shell.isEmpty && !(hostID == nil ? shells : remoteShells).contains(shell) {
                         Text(shell).tag(shell)
                     }
-                }.labelsHidden().frame(maxWidth: 240, alignment: .leading).frame(height: 27).task(id: hostID) {
+                }.labelsHidden().frame(maxWidth: 240, alignment: .leading).frame(height: 27).task(
+                    id: hostID
+                ) {
                     remoteShells = []
                     guard let host = selectedHost?.helper else { return }
                     let paths = await Task.detached {
@@ -151,6 +158,28 @@ public struct NHTerminalSessionFields: View {
     }
 }
 
+public struct NHTerminalDefaults: View {
+    @Binding var tracking: Bool
+    @Binding var notifications: Bool
+    @Binding var blocks: Bool
+
+    public init(tracking: Binding<Bool>, notifications: Binding<Bool>, blocks: Binding<Bool>) {
+        _tracking = tracking
+        _notifications = notifications
+        _blocks = blocks
+    }
+
+    public var body: some View {
+        Group {
+            Toggle("Track commands and working directory", isOn: $tracking)
+            Toggle("Notify when background commands finish", isOn: $notifications).disabled(!tracking)
+            Toggle("Show command blocks", isOn: $blocks)
+            Text("Command blocks require shell integration. Profiles can override this setting.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
 public struct NHTerminalIntegrationFields: View {
     @Binding var tracking: Bool?
     @Binding var notifications: Bool?
@@ -169,7 +198,9 @@ public struct NHTerminalIntegrationFields: View {
                 isOn: Binding(get: { notifications != false }, set: { notifications = $0 })
             )
             .disabled(tracking == false)
-            Text("For commands running longer than 10 seconds.").font(.caption).foregroundStyle(.secondary).padding(
+            Text("For commands running longer than 10 seconds.").font(.caption).foregroundStyle(
+                .secondary
+            ).padding(
                 .leading, 20)
         }
     }

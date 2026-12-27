@@ -20,7 +20,10 @@ public struct NHTerminalEditorFields<Preview: View, Fields: View>: View {
     let preview: Preview
     let fields: () -> Fields
 
-    public init(width: CGFloat, busy: Bool = false, preview: Preview, @ViewBuilder fields: @escaping () -> Fields) {
+    public init(
+        width: CGFloat, busy: Bool = false, preview: Preview,
+        @ViewBuilder fields: @escaping () -> Fields
+    ) {
         self.width = width
         self.busy = busy
         self.preview = preview
@@ -38,5 +41,42 @@ public struct NHTerminalEditorFields<Preview: View, Fields: View>: View {
             }.scrollBounceBehavior(.basedOnSize)
             if wide { preview.frame(width: min(540, max(290, width * 0.48 - 140))) }
         }.padding(.vertical, 8)
+    }
+}
+
+/// A duplicate offer never runs the draft command against an existing session.
+public struct NHTerminalLocation: Equatable {
+    public let host: String?
+    public let folder: String
+    public let shell: String
+
+    public init(host: String?, folder: String, shell: String) {
+        self.host = host
+        self.folder = folder
+        self.shell = shell
+    }
+}
+
+extension View {
+    public func nhDuplicateTerminal<Item>(
+        _ candidate: Binding<Item?>, title: @escaping (Item) -> String,
+        use: @escaping (Item) -> Void, create: @escaping () -> Void
+    ) -> some View {
+        alert(
+            "A terminal already uses this host, folder and shell",
+            isPresented: Binding(
+                get: { candidate.wrappedValue != nil },
+                set: {
+                    if !$0 { candidate.wrappedValue = nil }
+                }), presenting: candidate.wrappedValue
+        ) { item in
+            Button("Use existing") { use(item) }
+            Button("Create another", action: create)
+            Button("Cancel", role: .cancel) {}
+        } message: { item in
+            Text(
+                "Open “\(title(item))” with its saved settings and startup command, or create a separate terminal with the new settings."
+            )
+        }
     }
 }

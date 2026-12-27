@@ -82,10 +82,13 @@ private struct DrawerRowLayout: Layout {
         let height = frames(width, subviews).map(\.maxY).max() ?? 0
         return CGSize(width: width, height: max(minimumHeight, height))
     }
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    func placeSubviews(
+        in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+    ) {
         for (view, frame) in zip(subviews, frames(bounds.width, subviews)) {
             view.place(
-                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: .init(frame.size))
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                proposal: .init(frame.size))
         }
     }
 }
@@ -116,8 +119,10 @@ public struct NHDrawerItemRow<Leading: View, Status: View, Actions: View>: View 
 
     public var body: some View {
         DrawerRowLayout(
-            minimumLeading: minimumLeading, minimumStatus: minimumStatus, minimumHeight: rows.contentHeight,
-            previewWidth: rows.previews && preview != nil ? rows.previewWidth + 8 : 0, reserveMenu: reserveMenu
+            minimumLeading: minimumLeading, minimumStatus: minimumStatus,
+            minimumHeight: rows.contentHeight,
+            previewWidth: rows.previews && preview != nil ? rows.previewWidth + 8 : 0,
+            reserveMenu: reserveMenu
         ) {
             HStack(spacing: 8) {
                 if rows.previews, let preview {
@@ -145,5 +150,102 @@ public struct NHDrawerItemRow<Leading: View, Status: View, Actions: View>: View 
             in: RoundedRectangle(cornerRadius: NHInterfaceMetrics.cardRadius)
         )
         .contentShape(RoundedRectangle(cornerRadius: NHInterfaceMetrics.cardRadius))
+    }
+}
+
+public enum NHDrawerAction: String {
+    case open = "arrow.right.circle"
+    case detach = "arrow.up.right.square"
+    case dock = "arrow.down.left.square"
+    case start = "play.fill"
+    case pin = "pin"
+    case unpin = "pin.fill"
+    case inspect = "eye"
+}
+
+extension View {
+    public func nhDrawerControl(_ label: String) -> some View {
+        font(.system(size: 14, weight: .medium))
+            .frame(width: 28, height: 28)
+            .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
+            .help(label).accessibilityLabel(label)
+    }
+}
+
+public struct NHDrawerActionButton: View {
+    let icon: NHDrawerAction
+    let label: String
+    let id: UUID
+    let perform: () -> Void
+
+    public init(_ icon: NHDrawerAction, _ label: String, _ id: UUID, action: @escaping () -> Void) {
+        self.icon = icon
+        self.label = label
+        self.id = id
+        perform = action
+    }
+
+    public var body: some View {
+        let identifier = "drawer-\(icon.rawValue)-\(id.uuidString)"
+        Button(action: perform) {
+            Image(systemName: icon.rawValue).frame(width: 28, height: 28).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).nhDrawerControl(label)
+        .accessibilityIdentifier(identifier)
+        #if DEBUG
+            .background(NHActionMarker(identifier: identifier))
+        #endif
+    }
+}
+
+// Match the full-width ResourceColumns and DrawerRowLayout tracks.
+public struct NHResourceHeader: View {
+    public init() {}
+    private var rows = NHDrawerRows()
+    public var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) {
+                Text("Name").frame(minWidth: 152, maxWidth: .infinity, alignment: .leading)
+                Text("Provider").frame(width: 178, alignment: .leading)
+                Text("Location").frame(width: 212, alignment: .leading)
+                Text("Status").frame(width: 264, alignment: .leading)
+            }.padding(.leading, 46 + (rows.previews ? rows.previewWidth + 8 : 0))
+                .padding(.trailing, 10).font(.caption).foregroundStyle(.secondary)
+            Color.clear.frame(height: 0)
+        }.accessibilityHidden(true)
+    }
+}
+
+public func nhDrawerLocation(host: String, folder: String) -> String {
+    let leaf = folder.split(separator: "/").last.map(String.init) ?? folder
+    let visible = UUID(uuidString: leaf) == nil ? leaf : "Private workspace"
+    return [host, visible].filter { !$0.isEmpty }.joined(separator: " · ")
+}
+
+public struct NHResourceName: View {
+    let search: (term: String, accent: Color)?
+    public init(name: String, detail: String, search: (term: String, accent: Color)? = nil) {
+        self.name = name
+        self.detail = detail
+        self.search = search
+    }
+    let name: String
+    var detail = ""
+    private var rows = NHDrawerRows()
+    private var title: Text {
+        guard let search else { return Text(name) }
+        var value = AttributedString(name)
+        if let range = value.range(of: search.term, options: .caseInsensitive) {
+            value[range].foregroundColor = search.accent
+        }
+        return Text(value)
+    }
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            title.font(.headline).lineLimit(1)
+            if !rows.singleLine && !detail.isEmpty {
+                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }.help(detail.isEmpty ? name : name + " · " + detail)
     }
 }

@@ -168,3 +168,42 @@ extension DrawerTests {
         }
     }
 }
+
+extension DrawerTests {
+    func testLocationAndRank() {
+        let location = NHTerminalLocation(host: nil, folder: "/srv", shell: "/bin/bash")
+        XCTAssertNotEqual(location, NHTerminalLocation(host: "build", folder: "/srv", shell: "/bin/bash"))
+        XCTAssertNotEqual(location, NHTerminalLocation(host: nil, folder: "/tmp", shell: "/bin/bash"))
+        XCTAssertNotEqual(location, NHTerminalLocation(host: nil, folder: "/srv", shell: "/bin/zsh"))
+        XCTAssertEqual(NHDrawerSearch.rank("api", title: "API", metadata: ""), 0)
+        XCTAssertEqual(NHDrawerSearch.rank("api", title: "API tests", metadata: ""), 1)
+        XCTAssertEqual(NHDrawerSearch.rank("api", title: "Build", metadata: "/src/API"), 2)
+        XCTAssertNil(NHDrawerSearch.rank("api", title: "Build", metadata: "/src"))
+    }
+
+    func testPerDisplayFramesAndSizeChanges() {
+        let area = CGRect(x: -1600, y: 48, width: 1600, height: 980)
+        let moved = CGRect(x: -1450, y: 140, width: 780, height: 510)
+        var placement = NHDisplayPlacement()
+        placement.move(moved, in: area, expanded: false)
+        placement.floating = .compact
+        placement.remember(CGRect(x: -1600, y: 48, width: 700, height: 450), in: area)
+        placement.floating = .center
+        XCTAssertEqual(placement.frame(in: area, expanded: false), moved)
+        let small = CGRect(x: 0, y: 24, width: 640, height: 480)
+        XCTAssertTrue(small.contains(placement.frame(in: small, expanded: false)))
+        XCTAssertEqual(placement.frame(in: area, expanded: false), moved)
+    }
+
+    func testThemeContrast() {
+        for theme in NHTheme.allCases {
+            for dark in [true, false] {
+                let base = NHPalette(theme: theme.rawValue, dark: dark, increasedContrast: false)
+                let high = NHPalette(theme: theme.rawValue, dark: dark, increasedContrast: true)
+                XCTAssertNotEqual(base.rim, high.rim)
+                XCTAssertNotEqual(base.field, high.field)
+                XCTAssertNotEqual(base.workflowRunning, high.workflowRunning)
+            }
+        }
+    }
+}
