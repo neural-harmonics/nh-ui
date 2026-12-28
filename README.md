@@ -8,7 +8,7 @@ SwiftUI and AppKit components for macOS 14 and later. Check out `nh-ui`, `termin
 | NHWindows | Drag regions, live Standard or Mini sizing, toolbar actions, integrated settings windows, resize handles and display-aware placement |
 | NHContentUI | Composer, attachment button, reader, find bar, Markdown, tables, find highlights, code wrapping, syntax highlighting and copy |
 | NHDrawer | Typed tabs, membership, navigation, revision checking, search ranking, resource columns, row actions, tab strip, name editing, menus, drag scrolling, hover previews and window placement |
-| NHTerminalUI | Shared launch location, duplicate dialog, defaults, terminal rows and status, split panes, pane menus, model and effort selection, session fields, appearance overrides, theme repository discovery and parsing, sample terminal, local and SSH folder picker, command blocks and Terminal Agent styling |
+| NHTerminalUI | Shared launch location, duplicate dialog, defaults, terminal rows and status, split panes, pane menus, model and effort selection, session fields, appearance overrides, theme browser, picker, repository discovery and refresh, sample terminal, local and SSH folder picker, command blocks and Terminal Agent styling |
 
 Session forms take an `NHSessionHost`. Supply a helper only for hosts that support remote browsing. Caronte accepts a typed remote directory and delegates login to OpenSSH. Virgy provides its worker for remote navigation. The application owns credentials, session identity, authorization and provider execution.
 
@@ -37,6 +37,8 @@ The Markdown block renderer takes a host image provider and code renderer. The t
 
 
 ## Window and terminal integration
+
+Use `NHTerminalThemeBrowser` in Settings to manage one Git catalog and `NHTerminalThemePicker` in editors to select a palette. Each app implements `NHThemeStore` with its own observable profile and theme storage. The host applies profile changes and commits each `editThemes` operation atomically. The shared browser tracks installed colors by repository and file path, previews explicit links and refreshes matching palettes.
 
 Use `nhDragBar` for independent window headers. Pass a reset closure for the drawer. The drawer controller stores frames in the host preference domain, relative to the visible area on the selected display. Call `position` after a presentation or display change and `reset` only for an explicit reset.
 

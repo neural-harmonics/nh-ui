@@ -5,14 +5,15 @@ import TerminalKit
 /// A fixed transcript, never input to a real shell. Each width uses complete
 /// lines so escape sequences and wide glyphs are never sliced while resizing.
 public enum NHThemeTranscript {
-    public static func drawing(columns: Int, rows: Int, directory: String?) -> String {
+    public static func drawing(columns: Int, rows: Int, directory: String?, project: String = "Virgy") -> String {
         let esc = "\u{1b}["
         func paint(_ code: String, _ text: String) -> String { esc + code + "m" + text + esc + "0m" }
         let arrow = paint("1;32", "❯") + " "
         let wide = columns >= 48
         let clean = directory?.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }
         let location =
-            clean.map { String(String.UnicodeScalarView($0)) } ?? (columns >= 30 ? "~/Projects/Virgy" : "~/Virgy")
+            clean.map { String(String.UnicodeScalarView($0)) }
+            ?? (columns >= 30 ? "~/Projects/" + project : "~/" + project)
         let path = location.count > columns - 12 ? "…" + String(location.suffix(max(1, columns - 13))) : location
         let header = paint("1;36", path) + " " + paint("35", "git:(") + paint("1;31", "main") + paint("35", ")")
         let files = [
@@ -30,7 +31,7 @@ public enum NHThemeTranscript {
         ]
         let build = [
             arrow + "swift build",
-            paint("90", "[3/3] ") + paint("36", "Linking ") + "Virgy",
+            paint("90", "[3/3] ") + paint("36", "Linking ") + project,
             paint("1;33", "warning: ") + paint("3", "unused value"),
             paint("1;32", "✓ ") + "Build complete" + paint("90", "  (12.04s)"),
         ]
@@ -56,11 +57,13 @@ public enum NHThemeTranscript {
 }
 
 public struct NHTerminalThemeSample: View {
-    public init(style: PaneStyle, tracking: Bool = true, directory: String? = nil) {
+    public init(style: PaneStyle, tracking: Bool = true, directory: String? = nil, project: String = "Virgy") {
         self.style = style
         self.tracking = tracking
+        self.project = project
         self.directory = directory
     }
+    let project: String
     let style: PaneStyle
     var tracking = true
     var directory: String?
@@ -85,7 +88,7 @@ public struct NHTerminalThemeSample: View {
     private var grid: some View {
         var sample = style
         if reduceMotion { sample.profile.blink = false }
-        return ThemeGrid(style: sample, directory: directory)
+        return ThemeGrid(project: project, style: sample, directory: directory)
             .padding(12)
             .background(Color(nsColor: ShellPalette.color(style.palette.background)))
             .clipShape(RoundedRectangle(cornerRadius: 9))
@@ -99,10 +102,13 @@ public struct NHTerminalThemeSample: View {
 }
 
 private struct ThemeGrid: NSViewRepresentable {
+    let project: String
     let style: PaneStyle
     let directory: String?
     func makeNSView(context: Context) -> Surface { Surface(frame: .zero) }
-    func updateNSView(_ view: Surface, context: Context) { view.configure(style, directory: directory) }
+    func updateNSView(_ view: Surface, context: Context) {
+        view.configure(style, directory: directory, project: project)
+    }
 
     final class Surface: NSView {
         private final class SampleTerminal: TerminalView {
@@ -111,6 +117,7 @@ private struct ThemeGrid: NSViewRepresentable {
         private let grid = SampleTerminal(frame: NSRect(x: 0, y: 0, width: 480, height: 300))
         private var applied: PaneStyle?
         private var directory: String?
+        private var project = ""
         private var lastSize: (columns: Int, rows: Int)?
         override init(frame: NSRect) {
             super.init(frame: frame)
@@ -121,8 +128,9 @@ private struct ThemeGrid: NSViewRepresentable {
         required init?(coder: NSCoder) { nil }
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-        func configure(_ style: PaneStyle, directory: String?) {
-            guard style != applied || self.directory != directory else { return }
+        func configure(_ style: PaneStyle, directory: String?, project: String) {
+            guard style != applied || self.directory != directory || self.project != project else { return }
+            self.project = project
             self.directory = directory
             style.apply(to: grid, previous: applied)
             applied = style
@@ -136,7 +144,9 @@ private struct ThemeGrid: NSViewRepresentable {
             let terminal = grid.getTerminal()
             let size = (terminal.cols, terminal.rows)
             guard lastSize?.columns != size.0 || lastSize?.rows != size.1 else { return }
-            grid.feed(text: NHThemeTranscript.drawing(columns: size.0, rows: size.1, directory: directory))
+            grid.feed(
+                text: NHThemeTranscript.drawing(
+                    columns: size.0, rows: size.1, directory: directory, project: project))
             lastSize = size
         }
     }
