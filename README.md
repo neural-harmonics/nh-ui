@@ -43,3 +43,7 @@ Use `NHTerminalThemeBrowser` in Settings to manage one Git catalog and `NHTermin
 Use `nhDragBar` for independent window headers. Pass a reset closure for the drawer. The drawer controller stores frames in the host preference domain, relative to the visible area on the selected display. Call `position` after a presentation or display change and `reset` only for an explicit reset.
 
 `NHTerminalLocation` matches a host, folder and executable. Keep the host’s existing configuration intact when the user chooses a match. Resolve the current owner before dispatching `NHTerminalRowActions`. A detached split has one window for all panes. Draggable containers should exclude the complete action strip from their drag surface.
+
+## License
+
+Neural Harmonics UI is licensed under the [Apache License, Version 2.0](LICENSE) (`Apache-2.0`). The bundled highlight.js code retains its [BSD 3-Clause license](Sources/NHContentUI/Resources/highlight.LICENSE).
