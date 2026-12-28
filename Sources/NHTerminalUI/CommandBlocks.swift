@@ -54,6 +54,7 @@ public struct NHCommandBlockList: View {
                             HStack {
                                 Image(systemName: result.code == 0 ? "checkmark.circle" : "xmark.circle")
                                     .foregroundStyle(result.code == 0 ? Color.green : Color.red)
+                                    .help(result.code.map { "Command exited with status \($0)" } ?? "Exit status unavailable")
                                 Text(result.command).lineLimit(1)
                                 Spacer()
                                 Text("Exit \(result.code ?? -1) · " + String(format: "%.2fs", result.elapsed ?? 0))

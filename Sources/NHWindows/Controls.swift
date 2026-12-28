@@ -1,3 +1,4 @@
+import Combine
 import NHUI
 import SwiftUI
 
@@ -42,12 +43,32 @@ public struct NHToolbarButton: View {
 
 public struct NHWindowActions: View {
     private weak var window: NSWindow?
+    @State private var zoomed = false
+
     public init(window: NSWindow?) { self.window = window }
+
+    // Title-bar double clicks and manual resizing can change Zoom independently of the button.
+    private var frameChanges: some Publisher<Notification, Never> {
+        let center = NotificationCenter.default
+        return center.publisher(for: NSWindow.didResizeNotification)
+            .merge(with: center.publisher(for: NSWindow.didMoveNotification),
+                   center.publisher(for: NSWindow.didChangeScreenNotification))
+            .filter { [weak window] in ($0.object as? NSWindow) === window }
+            .receive(on: RunLoop.main)
+    }
+
     public var body: some View {
         HStack(spacing: 4) {
             NHToolbarButton(title: "Minimize", symbol: "minus") { window?.performMiniaturize(nil) }
-            NHToolbarButton(title: "Zoom", symbol: "arrow.up.right.and.arrow.down.left") { window?.performZoom(nil) }
+            NHToolbarButton(
+                title: zoomed ? "Restore window" : "Expand window",
+                symbol: zoomed ? "arrow.up.right.and.arrow.down.left" : "arrow.down.left.and.arrow.up.right"
+            ) { window?.performZoom(nil) }
             NHToolbarButton(title: "Close", symbol: "xmark") { window?.performClose(nil) }
         }
+        .onChange(of: window.map(ObjectIdentifier.init), initial: true) {
+            zoomed = window?.isZoomed == true
+        }
+        .onReceive(frameChanges) { _ in zoomed = window?.isZoomed == true }
     }
 }

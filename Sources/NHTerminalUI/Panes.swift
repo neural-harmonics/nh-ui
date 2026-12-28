@@ -60,6 +60,7 @@ public struct NHPaneProfileMenu: View {
         } label: {
             Label(current.name, systemImage: "paintpalette").lineLimit(1)
         }.accessibilityLabel("Pane profile, " + current.name)
+            .help("Change pane profile (currently " + current.name + ")")
     }
 
     private func choice(_ name: String, id: UUID?) -> some View {
@@ -157,6 +158,7 @@ public struct NHTerminalRowLabel: View {
         HStack(spacing: 8) {
             Image(systemName: layout ? "rectangle.split.2x2" : "terminal.fill")
                 .foregroundStyle(tint).frame(width: 28)
+                .help(layout ? "Terminal layout" : "Terminal")
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
                     name.frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)

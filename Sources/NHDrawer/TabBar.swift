@@ -189,7 +189,7 @@ public struct NHDrawerView<Content: View>: View {
             } add: {
                 Button("New Group", systemImage: "plus") { edit(nil) }.labelStyle(.iconOnly).help("New Group")
                 Button("Undo", systemImage: "arrow.uturn.backward") { attempt { try service.undo() } }
-                    .labelStyle(.iconOnly).disabled(!service.canUndo)
+                    .labelStyle(.iconOnly).disabled(!service.canUndo).help("Undo last tab or group change")
             }.padding(8)
             if !problem.isEmpty { Text(problem).foregroundStyle(.red).textSelection(.enabled).padding(6) }
             Divider()
