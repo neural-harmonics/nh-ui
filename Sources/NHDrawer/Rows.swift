@@ -1,6 +1,56 @@
 import NHUI
 import SwiftUI
 
+/// The compact shelf fills each line before starting the next. Other presentations
+/// keep a single column aligned with the resource header.
+public struct NHDrawerGrid<Content: View>: View {
+    private let compact: Bool
+    private let preferredWidth: CGFloat
+    private let content: Content
+    private var rows = NHDrawerRows()
+    @State private var availableWidth: CGFloat = 320
+
+    public init(compact: Bool, preferredWidth: CGFloat = 320, @ViewBuilder content: () -> Content) {
+        self.compact = compact
+        self.preferredWidth = preferredWidth
+        self.content = content()
+    }
+
+    private var columns: [GridItem] {
+        guard compact else { return [GridItem(.flexible())] }
+        let minimum = min(max(preferredWidth, 380), max(160, availableWidth))
+        return [GridItem(.adaptive(minimum: minimum), spacing: 8)]
+    }
+
+    public var body: some View {
+        LazyVGrid(columns: columns, spacing: rows.gap) { content }
+            .frame(maxWidth: .infinity)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { availableWidth = $0 }
+    }
+}
+
+private struct CompactCardOutline: ViewModifier {
+    let compact: Bool
+    @Environment(\.displayScale) private var displayScale
+    private var appearance = NHAppearanceSettings()
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if compact {
+                RoundedRectangle(cornerRadius: NHInterfaceMetrics.cardRadius)
+                    .strokeBorder(appearance.palette.rim, lineWidth: 1 / displayScale)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
+extension View {
+    public func nhCompactCardOutline(_ compact: Bool) -> some View {
+        modifier(CompactCardOutline(compact: compact))
+    }
+}
+
 public struct NHDrawerRows: DynamicProperty {
     public init() {}
     // Keep the existing terminal setting as the single preference, including on upgrade.
