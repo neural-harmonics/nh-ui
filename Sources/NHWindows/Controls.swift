@@ -98,9 +98,19 @@ public struct NHToolbarDivider: View {
 
 public struct NHWindowActions: View {
     private weak var window: NSWindow?
+    private let closeSettings: (() -> Void)?
     @State private var zoomed = false
+    @FocusState private var closeFocused: Bool
 
-    public init(window: NSWindow?) { self.window = window }
+    public init(window: NSWindow?) {
+        self.window = window
+        closeSettings = nil
+    }
+
+    init(window: NSWindow?, closeSettings: @escaping () -> Void) {
+        self.window = window
+        self.closeSettings = closeSettings
+    }
 
     // Title-bar double clicks and manual resizing can change Zoom independently of the button.
     private var frameChanges: some Publisher<Notification, Never> {
@@ -114,13 +124,24 @@ public struct NHWindowActions: View {
 
     public var body: some View {
         HStack(spacing: 4) {
-            NHToolbarDivider()
-            NHToolbarButton(title: "Minimize", symbol: "minus") { window?.performMiniaturize(nil) }
+            if closeSettings == nil { NHToolbarDivider() }
+            NHToolbarButton(title: "Minimize", symbol: "minus") {
+                guard let window else { return }
+                if window.styleMask.contains(.titled) { window.performMiniaturize(nil) }
+                else { window.miniaturize(nil) }
+            }
             NHToolbarButton(
                 title: zoomed ? "Restore window" : "Expand window",
                 symbol: zoomed ? "arrow.up.right.and.arrow.down.left" : "arrow.down.left.and.arrow.up.right"
-            ) { window?.performZoom(nil) }
-            NHToolbarButton(title: "Close", symbol: "xmark") { window?.performClose(nil) }
+            ) { window?.nhToggleZoom() }
+            if let closeSettings {
+                NHToolbarButton(title: "Close", symbol: "xmark", action: closeSettings)
+                    .keyboardShortcut(.cancelAction)
+                    .focused($closeFocused)
+                    .onAppear { closeFocused = true }
+            } else {
+                NHToolbarButton(title: "Close", symbol: "xmark") { window?.performClose(nil) }
+            }
         }
         .onChange(of: window.map(ObjectIdentifier.init), initial: true) {
             zoomed = window?.isZoomed == true

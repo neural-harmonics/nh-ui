@@ -24,6 +24,14 @@ public struct NHBarHeight: ViewModifier {
     }
 }
 
+extension NSWindow {
+    // Borderless panels have no native title-bar button for performZoom to press.
+    func nhToggleZoom() {
+        guard styleMask.contains(.resizable) else { return }
+        if styleMask.contains(.titled) { performZoom(nil) } else { zoom(nil) }
+    }
+}
+
 /// Match the Zoom button directly. Forwarding to the title bar can re-enter mouseDown.
 public struct NHWindowDragRegion: NSViewRepresentable {
     private let reset: (() -> Void)?
@@ -73,17 +81,49 @@ extension View {
     }
 }
 
+private final class SettingsOwner {
+    weak var window: NSWindow?
+    init(_ window: NSWindow) { self.window = window }
+}
+
+private struct SettingsAnchor: NSViewRepresentable {
+    let attach: (NSWindow) -> Void
+    func makeNSView(context: Context) -> NSView { NSView() }
+    func updateNSView(_ view: NSView, context: Context) {
+        DispatchQueue.main.async { if let window = view.window { attach(window) } }
+    }
+}
+
+/// A borderless Settings panel keeps its own placement and draft-aware dismissal.
+public struct NHSettingsBar: View {
+    private let title: String
+    private let close: () -> Void
+    @State private var owner: SettingsOwner?
+
+    public init(_ title: String, close: @escaping () -> Void) {
+        self.title = title
+        self.close = close
+    }
+
+    public var body: some View {
+        HStack(spacing: 6) {
+            Label(title, systemImage: "gearshape").font(.headline).lineLimit(1).allowsHitTesting(false)
+            Spacer(minLength: 0)
+            NHWindowActions(window: owner?.window, closeSettings: close)
+        }
+        .nhDragBar(inset: 18) { owner?.window?.nhToggleZoom() }
+        .background(SettingsAnchor { window in
+            if owner?.window !== window { owner = SettingsOwner(window) }
+        })
+    }
+}
+
 /// Integrate a SwiftUI Settings scene with the same title bar as detached resources.
 public struct NHSettingsWindow<Content: View>: View {
     let title: String
     let identity: String
     let content: Content
-    @State private var owner: Owner?
-
-    private final class Owner {
-        weak var window: NSWindow?
-        init(_ window: NSWindow) { self.window = window }
-    }
+    @State private var owner: SettingsOwner?
 
     public init(title: String, identity: String, @ViewBuilder content: () -> Content) {
         self.title = title
@@ -104,7 +144,7 @@ public struct NHSettingsWindow<Content: View>: View {
         .overlay(alignment: .bottomTrailing) { NHResizeHandle().frame(width: 22, height: 22).padding(7) }
         .ignoresSafeArea(.container, edges: .top)
         .background(
-            Anchor { window in
+            SettingsAnchor { window in
                 guard owner?.window !== window else { return }
                 window.styleMask.formUnion([.fullSizeContentView, .resizable, .miniaturizable])
                 window.titleVisibility = .hidden
@@ -115,15 +155,7 @@ public struct NHSettingsWindow<Content: View>: View {
                 }
                 window.nhRestorePlacement(
                     identity, minimum: CGSize(width: 520, height: 470), protectsUserFrame: true)
-                owner = Owner(window)
+                owner = SettingsOwner(window)
             })
-    }
-
-    private struct Anchor: NSViewRepresentable {
-        let attach: (NSWindow) -> Void
-        func makeNSView(context: Context) -> NSView { NSView() }
-        func updateNSView(_ view: NSView, context: Context) {
-            DispatchQueue.main.async { if let window = view.window { attach(window) } }
-        }
     }
 }
