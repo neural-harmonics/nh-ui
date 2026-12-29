@@ -1,4 +1,5 @@
 import NHUI
+import NHWindows
 import SwiftUI
 
 public struct NHRowOptionsButton: View {
@@ -8,24 +9,12 @@ public struct NHRowOptionsButton: View {
     public init(scope: String) { self.scope = scope }
     @State private var rowOptions = false
     public var body: some View {
-        Button {
-            rowOptions.toggle()
-        } label: {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 5) {
-                    Image(systemName: "list.bullet")
-                    Text("Rows · \(Int(rows.height)) pt").monospacedDigit()
-                    Image(systemName: "chevron.down").font(.caption2)
-                }.fixedSize().padding(.horizontal, 8)
-                Image(systemName: "list.bullet").frame(width: 32)
-            }.frame(height: 26).foregroundStyle(appearance.palette.accent)
-                .background(appearance.palette.field, in: RoundedRectangle(cornerRadius: 6))
-                .contentShape(Rectangle())
-        }.buttonStyle(.plain).help("Row height and live previews")
-            .accessibilityLabel("Rows").accessibilityValue("\(Int(rows.height)) points")
-            #if DEBUG
-                .background(NHActionMarker(identifier: "drawer-toolbar-list.bullet"))
-            #endif
+        HStack(spacing: 4) {
+            NHToolbarButton(title: "Rows", symbol: "list.bullet", selected: rowOptions) {
+                rowOptions.toggle()
+            }
+            .help("Row height and live previews")
+            .accessibilityValue("\(Int(rows.height)) points")
             .popover(isPresented: $rowOptions, arrowEdge: .bottom) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Rows").font(.headline)
@@ -47,5 +36,7 @@ public struct NHRowOptionsButton: View {
                     .tint(appearance.palette.accent)
                     .environment(\.colorScheme, appearance.overrideScheme ?? appearance.systemScheme)
             }
+            NHToolbarDivider()
+        }
     }
 }

@@ -1,12 +1,34 @@
 import NHUI
 import SwiftUI
 
+private struct DragBarStyleKey: EnvironmentKey {
+    static let defaultValue: NHDragBarStyle? = nil
+}
+
+extension EnvironmentValues {
+    public var nhDragBarStyle: NHDragBarStyle? {
+        get { self[DragBarStyleKey.self] }
+        set { self[DragBarStyleKey.self] = newValue }
+    }
+}
+
 public struct NHBarHeight: ViewModifier {
     public init(embedded: Bool = false) { self.embedded = embedded }
     var embedded = false
     private var appearance = NHAppearanceSettings()
     public func body(content: Content) -> some View {
-        content.frame(minHeight: embedded ? 37 : appearance.dragBar.height)
+        let style = embedded ? NHDragBarStyle.standard : appearance.dragBar
+        content
+            .environment(\.nhDragBarStyle, style)
+            .frame(minHeight: embedded ? 37 : style.height)
+    }
+}
+
+extension NSWindow {
+    // Borderless panels have no native title-bar button for performZoom to press.
+    func nhToggleZoom() {
+        guard styleMask.contains(.resizable) else { return }
+        if styleMask.contains(.titled) { performZoom(nil) } else { zoom(nil) }
     }
 }
 
@@ -46,15 +68,53 @@ public struct NHWindowDragRegion: NSViewRepresentable {
 }
 
 extension View {
+    public func nhBarSurface() -> some View {
+        background(NHMaterialSurface(shape: Rectangle()))
+    }
+
     /// Keep the drag target behind interactive content and the divider out of hit testing.
     public func nhDragBar(inset: CGFloat = 12, reset: (() -> Void)? = nil) -> some View {
         padding(.horizontal, inset)
             .modifier(NHBarHeight())
-            .background {
-                Color.primary.opacity(0.035)
-                NHWindowDragRegion(reset: reset)
-            }
-            .overlay(alignment: .bottom) { Divider().allowsHitTesting(false) }
+            .background(NHWindowDragRegion(reset: reset))
+            .nhBarSurface()
+    }
+}
+
+private final class SettingsOwner {
+    weak var window: NSWindow?
+    init(_ window: NSWindow) { self.window = window }
+}
+
+private struct SettingsAnchor: NSViewRepresentable {
+    let attach: (NSWindow) -> Void
+    func makeNSView(context: Context) -> NSView { NSView() }
+    func updateNSView(_ view: NSView, context: Context) {
+        DispatchQueue.main.async { if let window = view.window { attach(window) } }
+    }
+}
+
+/// A borderless Settings panel keeps its own placement and draft-aware dismissal.
+public struct NHSettingsBar: View {
+    private let title: String
+    private let close: () -> Void
+    @State private var owner: SettingsOwner?
+
+    public init(_ title: String, close: @escaping () -> Void) {
+        self.title = title
+        self.close = close
+    }
+
+    public var body: some View {
+        HStack(spacing: 6) {
+            Label(title, systemImage: "gearshape").font(.headline).lineLimit(1).allowsHitTesting(false)
+            Spacer(minLength: 0)
+            NHWindowActions(window: owner?.window, closeSettings: close)
+        }
+        .nhDragBar(inset: 18) { owner?.window?.nhToggleZoom() }
+        .background(SettingsAnchor { window in
+            if owner?.window !== window { owner = SettingsOwner(window) }
+        })
     }
 }
 
@@ -63,12 +123,7 @@ public struct NHSettingsWindow<Content: View>: View {
     let title: String
     let identity: String
     let content: Content
-    @State private var owner: Owner?
-
-    private final class Owner {
-        weak var window: NSWindow?
-        init(_ window: NSWindow) { self.window = window }
-    }
+    @State private var owner: SettingsOwner?
 
     public init(title: String, identity: String, @ViewBuilder content: () -> Content) {
         self.title = title
@@ -89,7 +144,7 @@ public struct NHSettingsWindow<Content: View>: View {
         .overlay(alignment: .bottomTrailing) { NHResizeHandle().frame(width: 22, height: 22).padding(7) }
         .ignoresSafeArea(.container, edges: .top)
         .background(
-            Anchor { window in
+            SettingsAnchor { window in
                 guard owner?.window !== window else { return }
                 window.styleMask.formUnion([.fullSizeContentView, .resizable, .miniaturizable])
                 window.titleVisibility = .hidden
@@ -100,15 +155,7 @@ public struct NHSettingsWindow<Content: View>: View {
                 }
                 window.nhRestorePlacement(
                     identity, minimum: CGSize(width: 520, height: 470), protectsUserFrame: true)
-                owner = Owner(window)
+                owner = SettingsOwner(window)
             })
-    }
-
-    private struct Anchor: NSViewRepresentable {
-        let attach: (NSWindow) -> Void
-        func makeNSView(context: Context) -> NSView { NSView() }
-        func updateNSView(_ view: NSView, context: Context) {
-            DispatchQueue.main.async { if let window = view.window { attach(window) } }
-        }
     }
 }
