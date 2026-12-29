@@ -1,4 +1,5 @@
 import NHUI
+import NHWindows
 import SwiftUI
 
 /// The compact shelf fills each line before starting the next. Other presentations
@@ -223,6 +224,7 @@ extension View {
 }
 
 public struct NHDrawerActionButton: View {
+    @Environment(\.nhDragBarStyle) private var barStyle
     let icon: NHDrawerAction
     let label: String
     let id: UUID
@@ -237,14 +239,18 @@ public struct NHDrawerActionButton: View {
 
     public var body: some View {
         let identifier = "drawer-\(icon.rawValue)-\(id.uuidString)"
-        Button(action: perform) {
-            Image(systemName: icon.rawValue).frame(width: 28, height: 28).contentShape(Rectangle())
+        if barStyle != nil {
+            NHToolbarButton(title: label, symbol: icon.rawValue, identifier: identifier, action: perform)
+        } else {
+            Button(action: perform) {
+                Image(systemName: icon.rawValue).frame(width: 28, height: 28).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).nhDrawerControl(label)
+            .accessibilityIdentifier(identifier)
+            #if DEBUG
+                .background(NHActionMarker(identifier: identifier))
+            #endif
         }
-        .buttonStyle(.plain).nhDrawerControl(label)
-        .accessibilityIdentifier(identifier)
-        #if DEBUG
-            .background(NHActionMarker(identifier: identifier))
-        #endif
     }
 }
 

@@ -1,4 +1,6 @@
 import NHDrawer
+import NHUI
+import NHWindows
 import SwiftUI
 import TerminalKit
 
@@ -31,6 +33,7 @@ public struct NHTerminalPanes: View {
 }
 
 public struct NHPaneProfileMenu: View {
+    @Environment(\.nhDragBarStyle) private var barStyle
     let profiles: [TerminalProfile]
     let current: TerminalProfile
     let explicit: UUID?
@@ -58,8 +61,13 @@ public struct NHPaneProfileMenu: View {
             Button("Edit current profile…", action: edit)
             Button("Manage profiles…", action: manage)
         } label: {
-            Label(current.name, systemImage: "paintpalette").lineLimit(1)
-        }.accessibilityLabel("Pane profile, " + current.name)
+            if barStyle != nil {
+                NHToolbarIcon("paintpalette")
+            } else {
+                Label(current.name, systemImage: "paintpalette").lineLimit(1)
+            }
+        }.menuStyle(.borderlessButton).menuIndicator(barStyle == nil ? .automatic : .hidden)
+            .accessibilityLabel("Pane profile, " + current.name)
             .help("Change pane profile (currently " + current.name + ")")
     }
 
