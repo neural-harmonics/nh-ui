@@ -3,41 +3,96 @@ import NHUI
 import SwiftUI
 
 public struct NHToolbarButton: View {
-    public init(title: String, symbol: String, selected: Bool = false, action: @escaping () -> Void) {
+    public init(title: String, symbol: String, selected: Bool = false, identifier: String? = nil,
+                action: @escaping () -> Void) {
         self.title = title
         self.symbol = symbol
         self.selected = selected
+        self.identifier = identifier
         self.action = action
     }
     let title: String
     let symbol: String
     var selected = false
+    let identifier: String?
     let action: () -> Void
+
+    public var body: some View {
+        HStack(spacing: 4) {
+            if symbol == "xmark" { NHToolbarDivider() }
+            Button(action: action) {
+                NHToolbarIcon(symbol, selected: selected || symbol == "pin.fill")
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(title)
+            .help(title)
+            .accessibilityIdentifier(identifier ?? "drawer-toolbar-" + symbol)
+            #if DEBUG
+                .background(NHActionMarker(identifier: identifier ?? "drawer-toolbar-" + symbol))
+            #endif
+        }
+    }
+}
+
+/// A menu label and a button share the same hit area and hover treatment.
+public struct NHToolbarIcon: View {
+    private let symbol: String?
+    private let appIcon: NSImage?
+    private let selected: Bool
     private var appearance = NHAppearanceSettings()
+    @Environment(\.nhDragBarStyle) private var dragBarStyle
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
 
+    public init(_ symbol: String, selected: Bool = false) {
+        self.symbol = symbol
+        appIcon = nil
+        self.selected = selected
+    }
+
+    public init(appIcon: NSImage) {
+        symbol = nil
+        self.appIcon = appIcon
+        selected = false
+    }
+
+    private var symbolSize: CGFloat {
+        if symbol == "xmark" { return dragBarStyle == .mini ? 11 : 12 }
+        return dragBarStyle == .mini ? 12 : 14
+    }
+
     public var body: some View {
         let palette = appearance.palette
-        Button(action: action) {
-            Image(systemName: symbol).symbolRenderingMode(.monochrome)
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(selected ? palette.surface : palette.accent)
-                .frame(width: 32, height: 26)
-                .background(
-                    selected ? palette.accent : (hovering ? palette.elevated : palette.field),
-                    in: RoundedRectangle(cornerRadius: 6)
-                )
-                .contentShape(Rectangle())
+        let neutral = palette.dark ? Color.white : Color.black
+        return Group {
+            if let appIcon {
+                let size: CGFloat = dragBarStyle == .mini ? 14 : 16
+                Image(nsImage: appIcon).resizable().frame(width: size, height: size)
+            } else if let symbol {
+                Image(systemName: symbol).symbolRenderingMode(.monochrome)
+            }
         }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: hovering)
-        .accessibilityLabel(title)
-        .help(title)
-        #if DEBUG
-            .background(NHActionMarker(identifier: "drawer-toolbar-" + symbol))
-        #endif
+            .font(.system(size: symbolSize, weight: .medium))
+            .foregroundStyle(selected ? palette.accent : neutral.opacity(hovering || palette.increasedContrast ? 1 : 0.78))
+            .frame(width: 32, height: 26)
+            .background(
+                selected ? palette.selection : (hovering ? palette.elevated : Color.clear),
+                in: RoundedRectangle(cornerRadius: 6)
+            )
+            .contentShape(Rectangle())
+            .onHover { hovering = $0 }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: hovering)
+    }
+}
+
+public struct NHToolbarDivider: View {
+    public init() {}
+    private var appearance = NHAppearanceSettings()
+
+    public var body: some View {
+        Rectangle().fill(appearance.palette.rim)
+            .frame(width: 1, height: 18)
+            .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
@@ -59,6 +114,7 @@ public struct NHWindowActions: View {
 
     public var body: some View {
         HStack(spacing: 4) {
+            NHToolbarDivider()
             NHToolbarButton(title: "Minimize", symbol: "minus") { window?.performMiniaturize(nil) }
             NHToolbarButton(
                 title: zoomed ? "Restore window" : "Expand window",

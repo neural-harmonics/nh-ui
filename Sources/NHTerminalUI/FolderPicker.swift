@@ -39,14 +39,14 @@ public struct NHFolderPicker: View {
     public var body: some View {
         VStack(spacing: 12) {
             HStack {
-                Text("Select Folder").font(.system(size: 21, weight: .semibold))
+                Text("Select Folder").font(.headline)
                 Spacer()
                 Label(
                     destination.map { "SSH · " + $0 } ?? "This Mac",
                     systemImage: destination == nil ? "desktopcomputer" : "network"
                 )
                 .lineLimit(1).foregroundStyle(.secondary)
-            }.background(NHWindowDragRegion())
+            }.allowsHitTesting(false).nhDragBar(inset: 24).padding([.top, .horizontal], -24)
             HStack {
                 Button {
                     picker.parent()

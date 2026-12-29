@@ -1,12 +1,26 @@
 import NHUI
 import SwiftUI
 
+private struct DragBarStyleKey: EnvironmentKey {
+    static let defaultValue: NHDragBarStyle? = nil
+}
+
+extension EnvironmentValues {
+    public var nhDragBarStyle: NHDragBarStyle? {
+        get { self[DragBarStyleKey.self] }
+        set { self[DragBarStyleKey.self] = newValue }
+    }
+}
+
 public struct NHBarHeight: ViewModifier {
     public init(embedded: Bool = false) { self.embedded = embedded }
     var embedded = false
     private var appearance = NHAppearanceSettings()
     public func body(content: Content) -> some View {
-        content.frame(minHeight: embedded ? 37 : appearance.dragBar.height)
+        let style = embedded ? NHDragBarStyle.standard : appearance.dragBar
+        content
+            .environment(\.nhDragBarStyle, style)
+            .frame(minHeight: embedded ? 37 : style.height)
     }
 }
 
@@ -46,15 +60,16 @@ public struct NHWindowDragRegion: NSViewRepresentable {
 }
 
 extension View {
+    public func nhBarSurface() -> some View {
+        background(NHMaterialSurface(shape: Rectangle()))
+    }
+
     /// Keep the drag target behind interactive content and the divider out of hit testing.
     public func nhDragBar(inset: CGFloat = 12, reset: (() -> Void)? = nil) -> some View {
         padding(.horizontal, inset)
             .modifier(NHBarHeight())
-            .background {
-                Color.primary.opacity(0.035)
-                NHWindowDragRegion(reset: reset)
-            }
-            .overlay(alignment: .bottom) { Divider().allowsHitTesting(false) }
+            .background(NHWindowDragRegion(reset: reset))
+            .nhBarSurface()
     }
 }
 
