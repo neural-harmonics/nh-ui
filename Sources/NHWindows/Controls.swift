@@ -15,6 +15,8 @@ public struct NHToolbarButton: View {
     let symbol: String
     var selected = false
     let identifier: String?
+    @Environment(\.nhKeyboardNavigation) private var navigation
+    @FocusState private var focused: Bool
     let action: () -> Void
 
     public var body: some View {
@@ -24,6 +26,16 @@ public struct NHToolbarButton: View {
                 NHToolbarIcon(symbol, selected: selected || symbol == "pin.fill")
             }
             .buttonStyle(.plain)
+            .focused($focused)
+            .focusEffectDisabled(navigation != nil)
+            .overlay {
+                // Native key-view rings can outlive the pointer event that ended navigation.
+                if navigation == true && focused {
+                    RoundedRectangle(cornerRadius: 6)
+                        .strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 2)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
             .accessibilityLabel(title)
             .help(title)
             .accessibilityIdentifier(identifier ?? "drawer-toolbar-" + symbol)
@@ -100,7 +112,6 @@ public struct NHWindowActions: View {
     private weak var window: NSWindow?
     private let closeSettings: (() -> Void)?
     @State private var zoomed = false
-    @FocusState private var closeFocused: Bool
 
     public init(window: NSWindow?) {
         self.window = window
@@ -137,8 +148,6 @@ public struct NHWindowActions: View {
             if let closeSettings {
                 NHToolbarButton(title: "Close", symbol: "xmark", action: closeSettings)
                     .keyboardShortcut(.cancelAction)
-                    .focused($closeFocused)
-                    .onAppear { closeFocused = true }
             } else {
                 NHToolbarButton(title: "Close", symbol: "xmark") { window?.performClose(nil) }
             }

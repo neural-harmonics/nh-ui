@@ -1,3 +1,4 @@
+import NHWindows
 import NHUI
 import SwiftUI
 import TerminalKit
@@ -6,6 +7,7 @@ private struct ThemeSheetStyle: ViewModifier {
     private var appearance = NHAppearanceSettings()
     func body(content: Content) -> some View {
         content
+            .nhWindowFocus(neutral: true)
             .presentationBackground(appearance.palette.reading)
             .tint(appearance.palette.accent)
             .environment(\.colorScheme, appearance.overrideScheme ?? appearance.systemScheme)
