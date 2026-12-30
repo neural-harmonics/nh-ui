@@ -32,7 +32,7 @@ public struct NHRowOptionsButton: View {
                     }.font(.caption).foregroundStyle(.secondary)
                     Toggle("Live previews", isOn: rows.$previews).toggleStyle(.switch)
                     Text(scope).font(.caption).foregroundStyle(.secondary)
-                }.padding(16).frame(width: 260).background(NHMaterialSurface(shape: Rectangle()))
+                }.nhWindowFocus(neutral: true).padding(16).frame(width: 260).background(NHMaterialSurface(shape: Rectangle()))
                     .tint(appearance.palette.accent)
                     .environment(\.colorScheme, appearance.overrideScheme ?? appearance.systemScheme)
             }

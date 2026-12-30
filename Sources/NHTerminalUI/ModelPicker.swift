@@ -1,3 +1,4 @@
+import NHWindows
 import NHUI
 import SwiftUI
 import TerminalKit
@@ -81,7 +82,7 @@ public struct NHModelPicker: View {
                     Text("No matching models").foregroundStyle(.secondary)
                 }
                 Button("Refresh models") { refresh() }
-            }.padding(14).frame(width: 340, height: 300)
+            }.nhWindowFocus(neutral: true).padding(14).frame(width: 340, height: 300)
         }
         .accessibilityLabel("Model").accessibilityValue(label)
     }

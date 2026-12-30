@@ -19,53 +19,7 @@ public enum NHDrawerPresentation: String, CaseIterable {
     }
 }
 
-/// Clear AppKit's automatic first responder once per opening, after hosted views mount.
-@MainActor public final class NHDrawerOpeningFocus: NSObject {
-    private weak var window: NSWindow?
-    private var inputMonitor: Any?
-    private var opening = 0
-
-    public func begin(in window: NSWindow) {
-        cancel()
-        guard window.attachedSheet == nil else { return }
-        self.window = window
-        let center = NotificationCenter.default
-        center.addObserver(self, selector: #selector(becameKey), name: NSWindow.didBecomeKeyNotification, object: window)
-        for name in [NSWindow.didResignKeyNotification, NSWindow.willCloseNotification, NSWindow.willBeginSheetNotification] {
-            center.addObserver(self, selector: #selector(cancel), name: name, object: window)
-        }
-        inputMonitor = NSEvent.addLocalMonitorForEvents(
-            matching: [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown]
-        ) { [weak self, weak window] event in
-            if let window, event.window === window { self?.cancel() }
-            return event
-        }
-        if window.isKeyWindow { becameKey() }
-        else { window.makeFirstResponder(nil) }
-    }
-
-    @objc public func cancel() {
-        opening += 1
-        NotificationCenter.default.removeObserver(self)
-        if let inputMonitor { NSEvent.removeMonitor(inputMonitor) }
-        inputMonitor = nil
-        window = nil
-    }
-
-    @objc private func becameKey() {
-        guard let window else { return }
-        // A reopened window can still have its previous shell or editor as first responder.
-        window.makeFirstResponder(nil)
-        window.contentView?.layoutSubtreeIfNeeded()
-        let current = opening
-        DispatchQueue.main.async { [weak self, weak window] in
-            guard let self, self.opening == current else { return }
-            self.cancel()
-            guard let window, window.isVisible, window.isKeyWindow, window.attachedSheet == nil else { return }
-            if window.firstResponder !== window { window.makeFirstResponder(nil) }
-        }
-    }
-}
+public typealias NHDrawerOpeningFocus = NHOpeningFocus
 
 @MainActor public final class NHDrawerWindowController: NSObject, ObservableObject {
     public private(set) weak var window: NSWindow?
@@ -182,6 +136,7 @@ public enum NHDrawerPresentation: String, CaseIterable {
 
     public func hide() {
         openingFocus.cancel()
+        if let window { NHWindowFocusController.reset(in: window) }
         window?.orderOut(nil)
         previous?.activate()
         previous = nil
