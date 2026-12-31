@@ -3,6 +3,33 @@ import TerminalKit
 @testable import NHTerminalUI
 
 final class ThemeStoreTests: XCTestCase {
+    func testCommandBlocksOverrideAllPanesWithoutChangingTheirAppearance() {
+        struct Overrides: NHTerminalOverrides {
+            var integration, blinkOverride, blocksOverride: Bool?
+            var themeOverride, familyOverride: String?
+            var pointsOverride, scrollbackOverride: Int?
+            var shapeOverride: TerminalProfile.Shape?
+        }
+        var item = Overrides(themeOverride: "Paper", pointsOverride: 22)
+        let choices: [Bool?] = [nil, false, true]
+        for inherited in choices {
+            let base = TerminalProfile(points: 12, theme: "Evergreen", blocks: inherited)
+            for choice in choices {
+                item.blocksOverride = choice
+                var expected = base
+                expected.blocks = choice ?? inherited
+                XCTAssertEqual(item.applyingOverrides(to: base, explicitProfile: true), expected)
+                expected.theme = "Paper"
+                expected.points = 22
+                XCTAssertEqual(item.applyingOverrides(to: base), expected)
+            }
+            item.resetAppearance()
+            XCTAssertEqual(item.applyingOverrides(to: base, explicitProfile: true), base)
+            item.themeOverride = "Paper"
+            item.pointsOverride = 22
+        }
+    }
+
     @MainActor private final class Store: NHThemeStore {
         var themeLibrary = NHThemeLibrary()
         let themePreviewProject = "Example"

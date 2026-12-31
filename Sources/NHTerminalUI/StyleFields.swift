@@ -28,15 +28,18 @@ extension NHTerminalOverrides {
         blocksOverride = nil
     }
 
-    public func applyingOverrides(to base: TerminalProfile) -> TerminalProfile {
+    /// Command blocks are a terminal-wide behavior. An explicit pane profile
+    /// still owns all visual settings and supplies the fallback after reset.
+    public func applyingOverrides(to base: TerminalProfile, explicitProfile: Bool = false) -> TerminalProfile {
         var result = base
+        result.blocks = blocksOverride ?? base.blocks
+        guard !explicitProfile else { return result }
         result.theme = themeOverride ?? base.theme
         result.family = familyOverride ?? base.family
         result.points = pointsOverride ?? base.points
         result.shape = shapeOverride ?? base.shape
         result.blink = blinkOverride ?? base.blink
         result.scrollback = scrollbackOverride ?? base.scrollback
-        result.blocks = blocksOverride ?? base.blocks
         return result
     }
 }
@@ -111,6 +114,9 @@ public struct NHTerminalStyleFields<Item: NHTerminalOverrides, ThemePicker: View
         if let item {
             row("Command blocks", "blocks", \.blocksOverride, value: .constant(profile.blocks ?? blocks)) { enabled in
                 Toggle("Show command blocks", isOn: enabled).labelsHidden().toggleStyle(.switch).controlSize(.small)
+                    #if DEBUG
+                        .background(NHActionMarker(identifier: "toggle-terminal-blocks"))
+                    #endif
             }
             if item.wrappedValue.integration == false && (profile.blocks ?? blocks) {
                 Text("Enable command tracking to show command blocks.").font(.caption).foregroundStyle(.secondary)
