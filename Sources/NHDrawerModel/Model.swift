@@ -25,16 +25,19 @@ public struct NHDrawerTab: Identifiable, Codable, Equatable {
     public package(set) var title: String
     public package(set) var placement: NHDrawerTabPlacement
     public package(set) var color: NHDrawerColor
+    /// Opaque sRGB, six hexadecimal digits. Older libraries only have a preset.
+    public package(set) var customColor: String?
     public package(set) var members: [NHDrawerResourceID]
 
     public init(
         _ id: NHDrawerTabID, title: String, placement: NHDrawerTabPlacement,
-        color: NHDrawerColor = .automatic, members: [NHDrawerResourceID] = []
+        color: NHDrawerColor = .automatic, customColor: String? = nil, members: [NHDrawerResourceID] = []
     ) {
         self.id = id
         self.title = title
         self.placement = placement
         self.color = color
+        self.customColor = customColor
         self.members = members
     }
 

@@ -165,6 +165,7 @@ public struct NHDrawerPointer: NSViewRepresentable {
         item: any NHNamedTabItem, order: [UUID], drag: NHDrawerDrag, select: @escaping () -> Void,
         rename: @escaping () -> Void, requestDeletion: @escaping () -> Void, move: @escaping (Int) -> Void,
         color: @escaping (NHTabColorMode, NHResourceColor?) -> Void,
+        customColor: String? = nil, chooseCustom: (() -> Void)? = nil,
         projectActions: [(String, () -> Void)]? = nil,
         extraActions: [(String, () -> Void)] = [], deleteTitle: String = "Delete Workspace…"
     ) {
@@ -176,6 +177,8 @@ public struct NHDrawerPointer: NSViewRepresentable {
         self.requestDeletion = requestDeletion
         self.move = move
         self.color = color
+        self.customColor = customColor
+        self.chooseCustom = chooseCustom
         self.projectActions = projectActions
         self.extraActions = extraActions
         self.deleteTitle = deleteTitle
@@ -190,6 +193,8 @@ public struct NHDrawerPointer: NSViewRepresentable {
     let requestDeletion: () -> Void
     let move: (Int) -> Void
     let color: (NHTabColorMode, NHResourceColor?) -> Void
+    let customColor: String?
+    let chooseCustom: (() -> Void)?
 
     var projectActions: [(String, () -> Void)]? = nil
 
@@ -243,12 +248,25 @@ public struct NHDrawerPointer: NSViewRepresentable {
                     input.color(.manual, colors[i])
                 }
             }
-            if input.item.colorMode != .theme, let i = colors.firstIndex(where: { $0 == input.item.color }) {
+            // The default palette allows multiple selections. Only an explicit
+            // preset should be checked, never the resolved automatic tint.
+            palette.selectionMode = .selectOne
+            // Legacy workspaces can have a preset without an explicit mode.
+            if input.customColor == nil, (input.item.colorMode ?? .manual) == .manual,
+                let i = colors.firstIndex(where: { $0 == input.item.color }) {
                 palette.selectedItems = [palette.items[i]]
             }
             menu.addItem(withTitle: "Tab color", action: nil, keyEquivalent: "").submenu = palette
-            add("Use automatic color", checked: input.item.colorMode == .automatic) { input.color(.automatic, nil) }
-            add("Use theme color", checked: input.item.colorMode == .theme) { input.color(.theme, nil) }
+            if let choose = input.chooseCustom {
+                add("Custom Color…", checked: input.customColor != nil, action: choose)
+                menu.items.last?.image = NSImage(systemSymbolName: "paintpalette", accessibilityDescription: nil)
+            }
+            add("Use automatic color", checked: input.customColor == nil && input.item.colorMode == .automatic) {
+                input.color(.automatic, nil)
+            }
+            add("Use theme color", checked: input.customColor == nil && input.item.colorMode == .theme) {
+                input.color(.theme, nil)
+            }
             menu.addItem(.separator())
             for (title, action) in input.extraActions { add(title, action: action) }
             add(input.deleteTitle, action: input.requestDeletion)
@@ -277,14 +295,21 @@ public struct NHNamedTab: View {
     @State private var hovered = false
 
     private var tint: Color {
+        if let hex = input.customColor { return nhTerminalTint(hex, fallback: input.item.color ?? .mint) }
         guard input.item.colorMode != .theme, let color = input.item.color else { return accent }
         return Color(nsColor: color.swatch)
     }
 
     private var label: some View {
         let shape = RoundedRectangle(cornerRadius: 5)
-        return Text(input.item.name).font(.caption.weight(selected ? .semibold : .medium))
-            .lineLimit(1).frame(maxWidth: 180).padding(.horizontal, 10).padding(.vertical, 4)
+        return HStack(spacing: 6) {
+            Text(input.item.name).font(.caption.weight(selected ? .semibold : .medium)).lineLimit(1)
+            if input.chooseCustom != nil {
+                Circle().fill(tint).frame(width: 8, height: 8)
+                    .overlay(Circle().strokeBorder(Color.primary.opacity(0.28), lineWidth: 0.5))
+            }
+        }
+            .frame(maxWidth: 180).padding(.horizontal, 10).padding(.vertical, 4)
             .foregroundStyle(.primary)
             .background(tint.opacity((selected ? 0.32 : 0.15) + (hovered ? 0.07 : 0)), in: shape)
             .background(opaque ? palette.reading : Color.clear, in: shape)
@@ -325,6 +350,7 @@ public struct NHNamedTab: View {
                 ForEach(actions.indices, id: \.self) { i in Button(actions[i].0, action: actions[i].1) }
             } else {
                 Button("Rename", action: input.rename)
+                if let choose = input.chooseCustom { Button("Custom Color", action: choose) }
                 ForEach(input.extraActions.indices, id: \.self) { index in
                     Button(input.extraActions[index].0, action: input.extraActions[index].1)
                 }

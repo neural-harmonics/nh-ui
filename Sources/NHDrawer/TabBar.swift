@@ -64,6 +64,7 @@ public struct NHDrawerView<Content: View>: View {
     @State private var draft = ""
     @State private var problem = ""
     @State private var editorID = UUID()
+    @State private var colorTarget: NHDrawerTab?
     private var appearance = NHAppearanceSettings()
 
     public init(service: NHDrawerService, @ViewBuilder content: () -> Content) {
@@ -121,14 +122,20 @@ public struct NHDrawerView<Content: View>: View {
         let colorMode: NHTabColorMode?
     }
 
+    private func preset(_ tab: NHDrawerTab) -> NHResourceColor? {
+        let colors = NHResourceColor.allCases
+        if tab.color == .automatic {
+            let tabs = service.state.visibleTabs.filter { $0.placement != .fixed }
+            return colors[(tabs.firstIndex(of: tab) ?? 0) % colors.count]
+        }
+        return NHResourceColor(rawValue: tab.color.rawValue)
+    }
+
     private func movable(_ tab: NHDrawerTab) -> some View {
         let tabs = service.state.visibleTabs.filter { $0.placement != .fixed }
         let order = tabs.map { drag.slot(for: $0.id) }
-        let colors = NHResourceColor.allCases
         let mode: NHTabColorMode = tab.color == .theme ? .theme : tab.color == .automatic ? .automatic : .manual
-        let tint =
-            mode == .automatic
-            ? colors[(tabs.firstIndex(of: tab) ?? 0) % colors.count] : NHResourceColor(rawValue: tab.color.rawValue)
+        let tint = preset(tab)
         let item = Item(
             id: drag.slot(for: tab.id), name: tab.title + (tab.placement == .pinned ? " 📌" : ""), color: tint,
             colorMode: mode)
@@ -143,6 +150,7 @@ public struct NHDrawerView<Content: View>: View {
                     : mode == .automatic ? .automatic : NHDrawerColor(rawValue: color?.rawValue ?? "") ?? .automatic
                 attempt { try service.setTabColor(tab.id, selected) }
             },
+            customColor: tab.customColor, chooseCustom: { colorTarget = tab },
             extraActions: [
                 (
                     tab.placement == .pinned ? "Unpin" : "Pin",
@@ -195,6 +203,62 @@ public struct NHDrawerView<Content: View>: View {
             Divider()
             content
         }.background(NHMaterialSurface(shape: Rectangle())).tint(appearance.palette.accent)
+            .sheet(item: $colorTarget) { tab in
+                let initial = preset(tab).map { Color(nsColor: $0.swatch) } ?? appearance.palette.accent
+                TabColorEditor(tab: tab, initial: initial) {
+                    try service.setCustomTabColor(tab.id, $0)
+                    problem = ""
+                }
+            }
     }
 
+}
+
+private struct TabColorEditor: View {
+    let tab: NHDrawerTab
+    let save: (String) throws -> Void
+    @State private var hex: String
+    @State private var problem = ""
+    @Environment(\.dismiss) private var dismiss
+
+    init(tab: NHDrawerTab, initial: Color, save: @escaping (String) throws -> Void) {
+        self.tab = tab
+        self.save = save
+        _hex = State(initialValue: tab.customColor ?? nhResourceHex(initial) ?? "808080")
+    }
+
+    private var value: String { hex.hasPrefix("#") ? String(hex.dropFirst()) : hex }
+    private var valid: Bool { value.utf8.count == 6 && value.allSatisfy(\.isHexDigit) }
+
+    private func apply() {
+        guard valid else { return }
+        do {
+            try save(value)
+            dismiss()
+        } catch { problem = error.localizedDescription }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Custom Color").font(.headline)
+            Text(verbatim: tab.title).lineLimit(1).foregroundStyle(.secondary)
+            HStack {
+                ColorPicker("Color", selection: Binding(
+                    get: { nhTerminalTint(value, fallback: .mint) },
+                    set: { if let rgb = nhResourceHex($0) { hex = rgb } }
+                ), supportsOpacity: false)
+                Spacer()
+                Text("Hex").foregroundStyle(.secondary)
+                TextField("RRGGBB", text: $hex).monospaced().frame(width: 90).accessibilityLabel("Hex color")
+                    .onSubmit(apply)
+            }
+            if !valid { Text("Enter six hexadecimal digits.").font(.caption).foregroundStyle(.secondary) }
+            if !problem.isEmpty { Text(problem).foregroundStyle(.red) }
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Apply", action: apply).keyboardShortcut(.defaultAction).disabled(!valid)
+            }
+        }.padding(20).frame(width: 310)
+    }
 }
