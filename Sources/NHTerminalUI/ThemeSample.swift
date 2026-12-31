@@ -69,30 +69,27 @@ public struct NHTerminalThemeSample: View {
     var directory: String?
     @AppStorage("terminalBlocks") private var blocks = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private static let buildID = UUID()
-    private static let sample = [
-        ShellActivity(id: UUID(), command: "swiftlint", output: "1 error found", elapsed: 0.86, code: 1),
-        ShellActivity(id: buildID, command: "swift build", output: "Build complete", elapsed: 12.04, code: 0),
-    ]
-    @State private var expanded: Set<UUID> = [Self.buildID]
-
     public var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if tracking && (style.profile.blocks ?? blocks) {
-                NHCommandBlockList(recent: Self.sample, expanded: $expanded)
-                    .controlSize(.small).font(.callout).buttonStyle(.borderless)
+        let inline = tracking && (style.profile.blocks ?? blocks)
+        VStack(spacing: 0) {
+            if inline {
+                InlineCommandPreview(style: style)
             }
-            grid
+            grid(promptOnly: inline)
         }
+        .background(Color(nsColor: ShellPalette.color(style.palette.background)))
+        .clipShape(RoundedRectangle(cornerRadius: 9))
+        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(.secondary.opacity(0.24)))
     }
-    private var grid: some View {
+
+    private func grid(promptOnly: Bool) -> some View {
         var sample = style
         if reduceMotion { sample.profile.blink = false }
-        return ThemeGrid(project: project, style: sample, directory: directory)
-            .padding(12)
-            .background(Color(nsColor: ShellPalette.color(style.palette.background)))
-            .clipShape(RoundedRectangle(cornerRadius: 9))
-            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(.secondary.opacity(0.24)))
+        let line = ceil(NSLayoutManager().defaultLineHeight(for: sample.profile.font))
+        return ThemeGrid(project: project, style: sample, directory: directory, promptOnly: promptOnly)
+            .frame(height: promptOnly ? line + 8 : nil)
+            .padding(.horizontal, promptOnly ? 4 : 12)
+            .padding(.vertical, promptOnly ? 0 : 12)
             .allowsHitTesting(false)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
@@ -105,9 +102,10 @@ private struct ThemeGrid: NSViewRepresentable {
     let project: String
     let style: PaneStyle
     let directory: String?
+    let promptOnly: Bool
     func makeNSView(context: Context) -> Surface { Surface(frame: .zero) }
     func updateNSView(_ view: Surface, context: Context) {
-        view.configure(style, directory: directory, project: project)
+        view.configure(style, directory: directory, project: project, promptOnly: promptOnly)
     }
 
     final class Surface: NSView {
@@ -118,6 +116,7 @@ private struct ThemeGrid: NSViewRepresentable {
         private var applied: PaneStyle?
         private var directory: String?
         private var project = ""
+        private var promptOnly = false
         private var lastSize: (columns: Int, rows: Int)?
         override init(frame: NSRect) {
             super.init(frame: frame)
@@ -128,8 +127,9 @@ private struct ThemeGrid: NSViewRepresentable {
         required init?(coder: NSCoder) { nil }
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-        func configure(_ style: PaneStyle, directory: String?, project: String) {
-            guard style != applied || self.directory != directory || self.project != project else { return }
+        func configure(_ style: PaneStyle, directory: String?, project: String, promptOnly: Bool) {
+            guard style != applied || self.directory != directory || self.project != project || self.promptOnly != promptOnly else { return }
+            self.promptOnly = promptOnly
             self.project = project
             self.directory = directory
             style.apply(to: grid, previous: applied)
@@ -145,7 +145,7 @@ private struct ThemeGrid: NSViewRepresentable {
             let size = (terminal.cols, terminal.rows)
             guard lastSize?.columns != size.0 || lastSize?.rows != size.1 else { return }
             grid.feed(
-                text: NHThemeTranscript.drawing(
+                text: promptOnly ? "\u{1b}[0m\u{1b}[2J\u{1b}[H\u{1b}[1;32m❯\u{1b}[0m " : NHThemeTranscript.drawing(
                     columns: size.0, rows: size.1, directory: directory, project: project))
             lastSize = size
         }
