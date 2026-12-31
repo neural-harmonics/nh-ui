@@ -25,6 +25,13 @@ public func nhTerminalTint(_ hex: String?, fallback: NHResourceColor) -> SwiftUI
         .sRGB, red: Double(rgb >> 16) / 255, green: Double(rgb >> 8 & 255) / 255, blue: Double(rgb & 255) / 255)
 }
 
+package func nhResourceHex(_ color: Color) -> String? {
+    guard let rgb = NSColor(color).usingColorSpace(.sRGB) else { return nil }
+    return [rgb.redComponent, rgb.greenComponent, rgb.blueComponent].map {
+        String(format: "%02X", Int((min(1, max(0, $0)) * 255).rounded()))
+    }.joined()
+}
+
 public struct NHResourceSwatches: View {
     public init(preset: Binding<NHResourceColor>, custom: Binding<String?>) {
         _preset = preset
@@ -60,10 +67,7 @@ public struct NHResourceSwatches: View {
                 selection: Binding(
                     get: { tint },
                     set: { value in
-                        guard let rgb = NSColor(value).usingColorSpace(.sRGB) else { return }
-                        custom = [rgb.redComponent, rgb.greenComponent, rgb.blueComponent].map {
-                            String(format: "%02X", Int((min(1, max(0, $0)) * 255).rounded()))
-                        }.joined()
+                        if let hex = nhResourceHex(value) { custom = hex }
                     }), supportsOpacity: false
             ) {
                 HStack {

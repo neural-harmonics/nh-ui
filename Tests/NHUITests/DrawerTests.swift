@@ -1,6 +1,7 @@
 import NHDrawer
 import NHTerminalUI
 import NHUI
+import SwiftUI
 import XCTest
 
 final class DrawerTests: XCTestCase {
@@ -18,6 +19,49 @@ final class DrawerTests: XCTestCase {
             self.revision = next
             return next
         }
+    }
+
+    @MainActor func testGroupColors() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            .appendingPathComponent("groups.json")
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let store = NHDrawerFileStore(url: file)
+        let drawer = try NHDrawerService(fixed: fixed, store: store)
+        let group = try drawer.createTab(title: "Test")
+        let other = try drawer.createTab(title: "Other")
+        func saved() throws -> NHDrawerTab {
+            let loaded = try NHDrawerService(fixed: fixed, store: store)
+            return try XCTUnwrap(loaded.state.tabs.first { $0.id == group })
+        }
+        XCTAssertNil(try saved().customColor)
+        let view = NSHostingView(rootView: NHDrawerView(service: drawer) { EmptyView() })
+        view.frame = NSRect(x: 0, y: 0, width: 600, height: 100)
+        func sensor(_ view: NSView) -> NHDrawerPointer.Sensor? {
+            if let tab = view as? NHDrawerPointer.Sensor, tab.input?.item.name == "Test" { return tab }
+            return view.subviews.lazy.compactMap(sensor).first
+        }
+        func menu() throws -> NSMenu {
+            view.layoutSubtreeIfNeeded()
+            let target = try XCTUnwrap(sensor(view))
+            return try XCTUnwrap(target.menu(for: NSEvent()))
+        }
+        for preset in [NHResourceColor.mint, .purple, .blue] {
+            let palette = try XCTUnwrap(try menu().item(withTitle: "Tab color")?.submenu)
+            XCTAssertEqual(palette.selectionMode, .selectOne)
+            palette.performActionForItem(at: try XCTUnwrap(NHResourceColor.allCases.firstIndex(of: preset)))
+            XCTAssertEqual(try saved().color.rawValue, preset.rawValue)
+            XCTAssertEqual(drawer.state.selection, other)
+        }
+        try drawer.setCustomTabColor(group, "9c4Fe0")
+        XCTAssertEqual(try saved().customColor, "9C4FE0")
+        XCTAssertThrowsError(try drawer.setCustomTabColor(group, "bad"))
+        XCTAssertEqual(try menu().item(withTitle: "Custom Color…")?.state, .on)
+        try drawer.setTabColor(group, .theme)
+        XCTAssertNil(try saved().customColor)
+        try drawer.undo()
+        XCTAssertEqual(try saved().customColor, "9C4FE0")
+        try drawer.setTabColor(group, .automatic)
+        XCTAssertNil(try saved().customColor)
     }
 
     @MainActor func testVisibilityAndUndo() async throws {

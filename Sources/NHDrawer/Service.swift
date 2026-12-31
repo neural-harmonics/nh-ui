@@ -93,7 +93,14 @@ import SwiftUI
         try edit(id) { $0.title = title.trimmingCharacters(in: .whitespacesAndNewlines) }
     }
     public func setTabColor(_ id: NHDrawerTabID, _ color: NHDrawerColor) throws {
-        try edit(id) { $0.color = color }
+        try edit(id) {
+            $0.color = color
+            $0.customColor = nil
+        }
+    }
+    public func setCustomTabColor(_ id: NHDrawerTabID, _ hex: String) throws {
+        guard hex.utf8.count == 6, hex.allSatisfy(\.isHexDigit) else { throw NHDrawerError.invalidData }
+        try edit(id) { $0.customColor = hex.uppercased() }
     }
     public func deleteTab(_ id: NHDrawerTabID) throws {
         try apply { next in
