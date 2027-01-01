@@ -12,6 +12,12 @@ SwiftUI and AppKit components for macOS 14 and later. Check out `nh-ui`, `termin
 
 Session forms take an `NHSessionHost`. Supply a helper only for hosts that support remote browsing. Caronte accepts a typed remote directory and delegates login to OpenSSH. Virgy provides its worker for remote navigation. The application owns credentials, session identity, authorization and provider execution.
 
+## Terminal session controls
+
+Use `NHSessionDialog.close` for user-initiated window closes. Supply the app’s settings path, a keep action that closes the window and an async stop action that validates the original sessions again before stopping. Internal docking bypasses the dialog. Use `NHSessionSettings` in each app’s Settings and pass `accessory: true` if the app has no Dock icon and always needs its menu bar item.
+
+Render Terminal Kit’s `SessionPane` values with `NHSessionSummary`, `NHSessionPanes`, `NHSessionStatus` and `NHSessionFilter`. Pass the current `expanded` state and an `expand` callback for inline details. Set `inline: true` on `NHSessionPanes` to align the pane details with shelf columns where space permits. Omitting the callback keeps the compact popover. The host restores the selected pane by ID.
+
 ## Drawer ownership
 
 Create one service per library on the main actor. Pass it to the view and to menu handlers. Save movable tabs only. The host supplies its permanent leading tabs. Use a URL in the host's application support directory and present load failures before mounting any session.
