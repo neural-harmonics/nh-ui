@@ -19,33 +19,48 @@ public struct NHModelPicker: View {
     private let error: String?
     private let available: Bool
     private let compact: Bool
+    private let showsLabel: Bool
     private let refresh: () -> Void
     @State private var browsing = false
     @State private var query = ""
 
     public init(
         selection: Binding<String>, models: [ModelOption]?, error: String?, available: Bool,
-        compact: Bool = false, refresh: @escaping () -> Void
+        compact: Bool = false, showsLabel: Bool = false, refresh: @escaping () -> Void
     ) {
         self.selection = selection
         self.models = models
         self.error = error
         self.available = available
         self.compact = compact
+        self.showsLabel = showsLabel
         self.refresh = refresh
     }
 
     public var body: some View {
-        let options = models ?? []
+        let all = models ?? []
+        let connections = Set(all.compactMap(\.connection)).sorted()
+        let current = all.first { $0.id == selection.wrappedValue }?.connection
+        let options = all.filter { $0.connection == current }
+        if !connections.isEmpty {
+            Picker("Connection",selection:Binding(get:{ current ?? "" },set:{ name in
+                let matches = all.filter { $0.connection == name }
+                selection.wrappedValue = matches.first(where: \.isDefault)?.id ?? matches.first?.id ?? ""
+            })) {
+                Text("Choose…").tag("")
+                ForEach(connections,id:\.self) { Text($0).tag($0) }
+            }
+        }
         let selected = selection.wrappedValue
         let label = options.first { $0.id == selected }?.name ?? (selected.isEmpty ? "Provider default" : selected)
-        Button {
+        let button = Button {
             query = ""
             browsing = true
         } label: {
-            setupMenuLabel(compact: compact) { Text(label) }
+            setupMenuLabel(compact: compact) { Text(current == nil && !connections.isEmpty ? "Select a connection" : label) }
         }
         .buttonStyle(.plain)
+        .disabled(current == nil && !connections.isEmpty)
         .popover(isPresented: $browsing) {
             VStack(alignment: .leading, spacing: 10) {
                 TextField("Search models", text: $query)
@@ -53,7 +68,7 @@ public struct NHModelPicker: View {
                 let saved =
                     !selected.isEmpty && !options.contains(where: { $0.id == selected })
                     ? [ModelOption(id: selected, name: selected + " · Saved", efforts: [], isDefault: false)] : []
-                let rows = ([automatic] + options.filter { !$0.id.isEmpty } + saved).filter {
+                let rows = ((connections.isEmpty ? [automatic] : []) + options.filter { !$0.id.isEmpty } + saved).filter {
                     query.isEmpty || $0.name.localizedCaseInsensitiveContains(query)
                         || $0.id.localizedCaseInsensitiveContains(query)
                 }
@@ -66,6 +81,9 @@ public struct NHModelPicker: View {
                             HStack {
                                 Image(systemName: selected == row.id ? "checkmark.circle.fill" : "circle")
                                 Text(row.name)
+                                if let status = row.status, status != "running" {
+                                    Text(status).foregroundStyle(.secondary).font(.caption)
+                                }
                                 if row.isDefault { Text("default").foregroundStyle(.secondary) }
                                 Spacer()
                             }.contentShape(Rectangle())
@@ -85,6 +103,11 @@ public struct NHModelPicker: View {
             }.nhWindowFocus(neutral: true).padding(14).frame(width: 340, height: 300)
         }
         .accessibilityLabel("Model").accessibilityValue(label)
+        if showsLabel {
+            LabeledContent("Model") { button }
+        } else {
+            button
+        }
     }
 }
 
@@ -142,11 +165,15 @@ public struct NHTerminalAgentOptions: View {
             NHProviderPicker(agent: agent)
             NHModelPicker(
                 selection: $agent.modelID, models: models, error: error, available: available,
-                compact: true, refresh: refresh
+                compact: true, showsLabel: true, refresh: refresh
             )
             .help("Choose model for " + agent.provider)
             .onChange(of: agent.modelID) { _, _ in agent.effort = nil }
-            NHThinkingPicker(models: models, modelID: agent.modelID, effort: $agent.effort, compact: true)
+            if models?.contains(where: { !$0.efforts.isEmpty }) == true || agent.effort != nil {
+                LabeledContent("Thinking") {
+                    NHThinkingPicker(models: models, modelID: agent.modelID, effort: $agent.effort, compact: true)
+                }
+            }
             if let error { Text(error).font(.caption).foregroundStyle(.secondary) }
             Text("Switching providers clears this conversation and its permissions.").font(.caption).foregroundStyle(
                 .secondary)

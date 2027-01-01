@@ -27,7 +27,7 @@ public struct NHProviderPicker: View {
     public init(agent: TerminalAgent) { self.agent = agent }
     public var body: some View {
         Picker("Provider", selection: $agent.provider) {
-            ForEach(agent.registry.names, id: \.self) { Text($0).tag($0) }
+            ForEach(agent.providerChoices, id: \.self) { Text($0).tag($0) }
         }
     }
 }
