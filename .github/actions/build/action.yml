@@ -23,8 +23,9 @@ runs:
             if [[ "$repo" == agent-providers && "$sha" == 0166e04e28613db27bbe15d8e9ef345caba3b7b9 ]]; then
               sha=36f64c60b8d1cf5feac4a32b42b38a2ab1f51949
             fi
-            if [[ "$repo" == terminal-kit && "$sha" == 1671dd9d7c140f27374abfa0b3d3107a479552a4 ]]; then
-              sha=72c162ab6e97c14aeb2e93df03a738fc768d0566
+            if [[ "$repo" == terminal-kit && ( "$sha" == 1671dd9d7c140f27374abfa0b3d3107a479552a4 ||
+                  "$sha" == 72c162ab6e97c14aeb2e93df03a738fc768d0566 ) ]]; then
+              sha=746129268de342600f2ae8eb2499df57dbc352dc
             fi
             [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
             # A persistent runner may still have a checkout from a different lock.

@@ -147,13 +147,14 @@ private struct DrawerRowLayout: Layout {
 public struct NHDrawerItemRow<Leading: View, Status: View, Actions: View>: View {
     public init(
         minimumLeading: CGFloat = 230, minimumStatus: CGFloat = 0, reserveMenu: Bool = false,
-        preview: AnyView? = nil, @ViewBuilder leading: @escaping () -> Leading,
+        preview: AnyView? = nil, drawsBackground: Bool = true, @ViewBuilder leading: @escaping () -> Leading,
         @ViewBuilder status: @escaping () -> Status, @ViewBuilder actions: @escaping () -> Actions
     ) {
         self.minimumLeading = minimumLeading
         self.minimumStatus = minimumStatus
         self.reserveMenu = reserveMenu
         self.preview = preview
+        self.drawsBackground = drawsBackground
         self.leading = leading
         self.status = status
         self.actions = actions
@@ -162,6 +163,7 @@ public struct NHDrawerItemRow<Leading: View, Status: View, Actions: View>: View 
     var minimumStatus: CGFloat = 0
     var reserveMenu = false
     private var rows = NHDrawerRows()
+    private let drawsBackground: Bool
     var preview: AnyView? = nil
     @ViewBuilder var leading: () -> Leading
     @ViewBuilder var status: () -> Status
@@ -197,7 +199,7 @@ public struct NHDrawerItemRow<Leading: View, Status: View, Actions: View>: View 
             .background(NHActionMarker(identifier: "drawer-resource-row"))
         #endif
         .background(
-            appearance.palette.surface,
+            drawsBackground ? appearance.palette.surface : Color.clear,
             in: RoundedRectangle(cornerRadius: NHInterfaceMetrics.cardRadius)
         )
         .contentShape(RoundedRectangle(cornerRadius: NHInterfaceMetrics.cardRadius))
@@ -256,15 +258,16 @@ public struct NHDrawerActionButton: View {
 
 // Match the full-width ResourceColumns and DrawerRowLayout tracks.
 public struct NHResourceHeader: View {
-    public init() {}
+    private let sessions: Bool
+    public init(sessions: Bool = false) { self.sessions = sessions }
     private var rows = NHDrawerRows()
     public var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 0) {
                 Text("Name").frame(minWidth: 152, maxWidth: .infinity, alignment: .leading)
-                Text("Provider").frame(width: 178, alignment: .leading)
-                Text("Location").frame(width: 212, alignment: .leading)
-                Text("Status").frame(width: 264, alignment: .leading)
+                if !sessions { Text("Provider").frame(width: 178, alignment: .leading) }
+                Text(sessions ? "Context" : "Location").frame(width: 212, alignment: .leading)
+                Text(sessions ? "Activity" : "Status").frame(width: sessions ? 324 : 264, alignment: .leading)
             }.padding(.leading, 46 + (rows.previews ? rows.previewWidth + 8 : 0))
                 .padding(.trailing, 10).font(.caption).foregroundStyle(.secondary)
             Color.clear.frame(height: 0)

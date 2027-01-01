@@ -141,6 +141,7 @@ public struct NHTerminalRowActions: View {
 }
 
 public struct NHTerminalRowLabel: View {
+    let sessionDetail: String?
     let title: String
     let layout: Bool
     let host: String
@@ -150,8 +151,9 @@ public struct NHTerminalRowLabel: View {
 
     public init(
         title: String, layout: Bool, host: String, folder: String, tint: Color,
-        search: (term: String, accent: Color)? = nil
+        search: (term: String, accent: Color)? = nil, sessionDetail: String? = nil
     ) {
+        self.sessionDetail = sessionDetail
         self.title = title
         self.layout = layout
         self.host = host
@@ -162,7 +164,7 @@ public struct NHTerminalRowLabel: View {
 
     public var body: some View {
         let location = nhDrawerLocation(host: host, folder: folder)
-        let name = NHResourceName(name: title, detail: layout ? "Terminal layout" : "Terminal", search: search)
+        let name = NHResourceName(name: title, detail: sessionDetail ?? (layout ? "Terminal layout" : "Terminal"), search: search)
         HStack(spacing: 8) {
             Image(systemName: layout ? "rectangle.split.2x2" : "terminal.fill")
                 .foregroundStyle(tint).frame(width: 28)
@@ -170,10 +172,10 @@ public struct NHTerminalRowLabel: View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
                     name.frame(minWidth: 140, maxWidth: .infinity, alignment: .leading)
-                    Text("—").font(.callout).frame(width: 166, alignment: .leading)
+                    if sessionDetail == nil { Text("—").font(.callout).frame(width: 166, alignment: .leading) }
                     Text(location).font(.callout).foregroundStyle(.secondary).lineLimit(1)
                         .truncationMode(.middle).frame(width: 202, alignment: .leading)
-                }.frame(idealWidth: 532)
+                }.frame(idealWidth: sessionDetail == nil ? 532 : 354)
                 HStack(spacing: 6) {
                     name.frame(maxWidth: .infinity, alignment: .leading)
                     Text(location).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
